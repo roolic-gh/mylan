@@ -93,8 +93,7 @@ export class Client {
     }
 
     readDirByAccount(accountId, path, callback) {
-        const params = new URLSearchParams({ path: path }).toString();
-        this.request("GET", "/nav/account/" + accountId + "/dir?" + params, callback);
+        this.request("GET", "/nav/account/" + accountId + "/dir" + subPath(path), callback);
     }
 
     getUserShareList(callback) {
@@ -106,8 +105,7 @@ export class Client {
     }
 
     readDirByShare(shareId, path, callback) {
-        const params = new URLSearchParams({ path: path }).toString();
-        this.request("GET", "/nav/share/" + shareId + "/dir?" + params, callback);
+        this.request("GET", "/nav/share/" + shareId + "/dir" + subPath(path), callback);
     }
 
     updateUserPassword(creds, callback) {
@@ -183,6 +181,13 @@ export class Client {
             }
         ).catch((error) => reportError(error));
     }
+}
+
+function subPath(path) {
+    if (!path) {
+        return "";
+    }
+    return path.startsWith("/") ? path : "/" + path;
 }
 
 function showProgress(display) {

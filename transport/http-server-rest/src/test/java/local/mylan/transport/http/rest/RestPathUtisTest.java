@@ -49,7 +49,9 @@ class RestPathUtisTest {
         return Stream.of(
             Arguments.of("/path/{a}/{b}/end", "/path/1/2/end", Map.of("a", "1", "b", "2")),
             Arguments.of("/path-{i:\\d+}-{s:\\w+}", "/path-1-value1", Map.of("i", "1", "s", "value1")),
-            Arguments.of("/path{path:/.+}", "/path/var/value/path", Map.of("path", "/var/value/path"))
+            Arguments.of("/path{path:.*}", "/path", Map.of("path", "")),
+            Arguments.of("/path{path:.*}", "/path/", Map.of("path", "/")),
+            Arguments.of("/path{path:.*}", "/path/var/sub/path", Map.of("path", "/var/sub/path"))
         );
     }
 

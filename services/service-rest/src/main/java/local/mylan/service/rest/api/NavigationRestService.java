@@ -17,7 +17,6 @@ package local.mylan.service.rest.api;
 
 import java.util.List;
 import local.mylan.common.annotations.rest.PathParameter;
-import local.mylan.common.annotations.rest.QueryParameter;
 import local.mylan.common.annotations.rest.RequestBody;
 import local.mylan.common.annotations.rest.RequestMapping;
 import local.mylan.common.annotations.rest.ServiceDescriptor;
@@ -46,11 +45,11 @@ public interface NavigationRestService {
     @RequestMapping(method = "POST", path = "/nav/account/{id}/lock")
     DeviceAccount lockAccount(@PathParameter("id") Integer accountId, UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/nav/account/{id}/dir")
-    NavDirectory readDirByAccount(@PathParameter("id") Integer accountId, @QueryParameter(name="path") String path, UserContext userCtx);
+    @RequestMapping(method = "GET", path = "/nav/account/{id}/dir{path:.*}")
+    NavDirectory readDirByAccount(@PathParameter("id") Integer accountId, @PathParameter("path") String path, UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/nav/account/{id}/shortcut")
-    ShortcutResponse shortcutByAccount(@PathParameter("id") Integer accountId, @QueryParameter(name="path") String path);
+    @RequestMapping(method = "GET", path = "/nav/account/{id}/shortcut{path:.*}")
+    ShortcutResponse shortcutByAccount(@PathParameter("id") Integer accountId, @PathParameter("path") String path);
 
     @RequestMapping(method = "GET", path = "/nav/shares/all")
     List<NavResourceShare> listShares(UserContext userCtx);
@@ -58,18 +57,18 @@ public interface NavigationRestService {
     @RequestMapping(method = "GET", path = "/nav/shares")
     List<NavResourceShare> listUserShares(UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/nav/share/{id}/dir")
-    NavDirectory readDirByShare(@PathParameter("id") Long shareId, @QueryParameter(name="path") String path, UserContext userCtx);
+    @RequestMapping(method = "GET", path = "/nav/share/{id}/dir{path:.*}")
+    NavDirectory readDirByShare(@PathParameter("id") Long shareId, @PathParameter("path") String path, UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/nav/share/{id}/shortcut")
-    ShortcutResponse shortcutByShare(@PathParameter("id") Long shareId, @QueryParameter(name="path") String path);
+    @RequestMapping(method = "GET", path = "/nav/share/{id}/shortcut{path:.*}")
+    ShortcutResponse shortcutByShare(@PathParameter("id") Long shareId, @PathParameter("path") String path);
 
     @RequestMapping(method = "GET", path = "/nav/bookmarks")
     List<NavResourceBookmark> listUserBookmarks(UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/dir")
-    NavDirectory readDirByBookmark(@PathParameter("id") Long bookmarkId, @QueryParameter(name="path") String path, UserContext userCtx);
+    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/dir{path:.*}")
+    NavDirectory readDirByBookmark(@PathParameter("id") Long bookmarkId, @PathParameter("path") String path, UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/shortcut")
-    ShortcutResponse shortcutByBookmark(@PathParameter("id") Long bookmarkId, @QueryParameter(name="path") String path);
+    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/shortcut{path:.*}")
+    ShortcutResponse shortcutByBookmark(@PathParameter("id") Long bookmarkId, @PathParameter("path") String path);
 }
