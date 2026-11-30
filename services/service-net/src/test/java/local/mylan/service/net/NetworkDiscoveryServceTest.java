@@ -48,6 +48,7 @@ import local.mylan.service.api.model.DeviceProtocol;
 import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.net.accessors.SmbDeviceAccessor;
+import local.mylan.transport.api.streams.StreamSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -210,6 +211,11 @@ class NetworkDiscoveryServceTest {
 
         @Override
         public NavDirectory listDirectory(final Device device, final HavingCredentials creds, final String path) {
+            return null;
+        }
+
+        @Override
+        public StreamSource getStreamSource(final Device device, final HavingCredentials creds, final String path) {
             return null;
         }
     }

@@ -15,7 +15,12 @@
  */
 package local.mylan.service.spi;
 
+import java.io.DataInput;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,6 +34,7 @@ import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.api.model.NavFile;
 import local.mylan.service.api.model.NavResourceShare;
+import local.mylan.transport.api.streams.StreamSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -95,5 +101,30 @@ public class LocalFsAccessor implements DeviceAccessor {
             }
         }
         return new NavDirectory(subdirs, files);
+    }
+
+    @Override
+    public StreamSource getStreamSource(final Device device, final HavingCredentials creds, final String path) {
+        final var file = new File(path);
+        if (!file.exists()) {
+            throw new IllegalArgumentException("Requested file does not exist.");
+        }
+        if (!file.isFile()) {
+            throw new IllegalArgumentException("Requested path is not a file.");
+        }
+        return new LocalStreamSource(file);
+    }
+
+    private record LocalStreamSource(File file) implements StreamSource {
+
+        @Override
+        public InputStream inputStream() throws IOException {
+            return new FileInputStream(file);
+        }
+
+        @Override
+        public DataInput dataInput() throws IOException {
+            return new RandomAccessFile(file, "r");
+        }
     }
 }

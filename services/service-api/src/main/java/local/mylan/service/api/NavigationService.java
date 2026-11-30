@@ -21,8 +21,9 @@ import local.mylan.service.api.model.DeviceAccount;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.api.model.NavResourceBookmark;
 import local.mylan.service.api.model.NavResourceShare;
+import local.mylan.transport.api.streams.StreamSourceProvider;
 
-public interface NavigationService {
+public interface NavigationService extends StreamSourceProvider {
 
     List<Device> listDevices();
 
@@ -44,6 +45,14 @@ public interface NavigationService {
 
     NavDirectory readDeviceDirectoryByShare(Integer userId, Long shareId, String path);
 
-    default void stop(){
+    NavDirectory readDeviceDirectoryByBookmark(Integer userId, Long bookmarkId, String path);
+
+    String createShortcutByAccount(Integer accountId, String path);
+
+    String createShortcutByShare(Long shareId, String path);
+
+    String createShortcutByBookmark(Long bookmarkId, String path);
+
+    default void stop() {
     }
 }

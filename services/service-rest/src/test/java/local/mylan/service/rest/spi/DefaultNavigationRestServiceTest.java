@@ -33,6 +33,8 @@ import static local.mylan.service.test.NavResourceTestUtils.device;
 import static local.mylan.service.test.NavResourceTestUtils.deviceAccount;
 import static local.mylan.service.test.NavResourceTestUtils.share;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doReturn;
 
@@ -46,6 +48,7 @@ import local.mylan.service.api.model.DeviceAccount;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.api.model.ShareType;
 import local.mylan.service.rest.api.NavigationRestService;
+import local.mylan.service.rest.api.ShortcutResponse;
 import local.mylan.service.rest.api.UnlockRequest;
 import local.mylan.transport.api.UserContext;
 import local.mylan.transport.spi.SimpleUserContext;
@@ -97,6 +100,7 @@ class DefaultNavigationRestServiceTest {
     private static final String BKM_PATH = "/bookmark/path/1";
 
     private static final String RES_PATH = "path/to/resources";
+    private static final String SHORTCUT = "shortcut";
 
     @Mock
     NavigationService navigationService;
@@ -189,13 +193,41 @@ class DefaultNavigationRestServiceTest {
     void readDirByAccount() {
         final var navDir = new NavDirectory("test-dir1");
         doReturn(navDir).when(navigationService).readDeviceDirectoryByAccount(USER_ID1, ACCOUNT_ID1, RES_PATH);
-        assertEquals(navDir, restService.readDirByAccount(ACCOUNT_ID1, RES_PATH, USER_CTX1));
+        assertSame(navDir, restService.readDirByAccount(ACCOUNT_ID1, RES_PATH, USER_CTX1));
     }
 
     @Test
     void readDirByShare() {
         final var navDir = new NavDirectory("test-dir2");
         doReturn(navDir).when(navigationService).readDeviceDirectoryByShare(USER_ID1, SHARE_ID1, RES_PATH);
-        assertEquals(navDir, restService.readDirByShare(SHARE_ID1, RES_PATH, USER_CTX1));
+        assertSame(navDir, restService.readDirByShare(SHARE_ID1, RES_PATH, USER_CTX1));
+    }
+
+    @Test
+    void eadDirByBookmark(){
+        final var navDir = new NavDirectory("test-dir3");
+        doReturn(navDir).when(navigationService).readDeviceDirectoryByBookmark(USER_ID1, BKM_ID, RES_PATH);
+        assertSame(navDir, restService.readDirByBookmark(BKM_ID, RES_PATH, USER_CTX1));
+    }
+
+    @Test
+    void shortcutByAccount(){
+        doReturn(SHORTCUT).when(navigationService).createShortcutByAccount(ACCOUNT_ID1, RES_PATH);
+        assertShortcutResponse(restService.shortcutByAccount(ACCOUNT_ID1, RES_PATH));
+    }
+    @Test
+    void shortcutByShare(){
+        doReturn(SHORTCUT).when(navigationService).createShortcutByShare(SHARE_ID1, RES_PATH);
+        assertShortcutResponse(restService.shortcutByShare(SHARE_ID1, RES_PATH));
+    }
+    @Test
+    void shortcutByBookmark(){
+        doReturn(SHORTCUT).when(navigationService).createShortcutByBookmark(BKM_ID, RES_PATH);
+        assertShortcutResponse(restService.shortcutByBookmark(BKM_ID, RES_PATH));
+    }
+
+    private static void assertShortcutResponse(final ShortcutResponse response){
+        assertNotNull(response);
+        assertEquals(SHORTCUT, response.getShortcut());
     }
 }

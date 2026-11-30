@@ -29,6 +29,7 @@ import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.api.model.NavResourceBookmark;
 import local.mylan.service.api.model.NavResourceShare;
 import local.mylan.service.rest.api.NavigationRestService;
+import local.mylan.service.rest.api.ShortcutResponse;
 import local.mylan.service.rest.api.UnlockRequest;
 import local.mylan.transport.api.UserContext;
 
@@ -109,5 +110,25 @@ public class DefaultNavigationRestService implements NavigationRestService {
     @Override
     public NavDirectory readDirByShare(final Long shareId, final String path, final UserContext userCtx) {
         return navigationService.readDeviceDirectoryByShare(userIdFrom(userCtx), shareId, path);
+    }
+
+    @Override
+    public NavDirectory readDirByBookmark(final Long bookmarkId, final String path, final UserContext userCtx) {
+        return navigationService.readDeviceDirectoryByBookmark(userIdFrom(userCtx), bookmarkId, path);
+    }
+
+    @Override
+    public ShortcutResponse shortcutByAccount(final Integer accountId, final String path) {
+        return new ShortcutResponse(navigationService.createShortcutByAccount(accountId, path));
+    }
+
+    @Override
+    public ShortcutResponse shortcutByShare(final Long shareId, final String path) {
+        return new ShortcutResponse(navigationService.createShortcutByShare(shareId, path));
+    }
+
+    @Override
+    public ShortcutResponse shortcutByBookmark(final Long bookmarkId, final String path) {
+        return new ShortcutResponse(navigationService.createShortcutByBookmark(bookmarkId, path));
     }
 }

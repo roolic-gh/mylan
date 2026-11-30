@@ -22,6 +22,7 @@ import local.mylan.service.api.model.DeviceAccountState;
 import local.mylan.service.api.model.DeviceProtocol;
 import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
+import local.mylan.transport.api.streams.StreamSource;
 
 public interface DeviceAccessor {
 
@@ -37,6 +38,8 @@ public interface DeviceAccessor {
     }
 
     NavDirectory listDirectory(Device device, HavingCredentials creds, String path);
+
+    StreamSource getStreamSource(Device device, HavingCredentials creds, String path);
 
     default void stop() {
     }

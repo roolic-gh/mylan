@@ -49,6 +49,9 @@ public interface NavigationRestService {
     @RequestMapping(method = "GET", path = "/nav/account/{id}/dir")
     NavDirectory readDirByAccount(@PathParameter("id") Integer accountId, @QueryParameter(name="path") String path, UserContext userCtx);
 
+    @RequestMapping(method = "GET", path = "/nav/account/{id}/shortcut")
+    ShortcutResponse shortcutByAccount(@PathParameter("id") Integer accountId, @QueryParameter(name="path") String path);
+
     @RequestMapping(method = "GET", path = "/nav/shares/all")
     List<NavResourceShare> listShares(UserContext userCtx);
 
@@ -58,7 +61,15 @@ public interface NavigationRestService {
     @RequestMapping(method = "GET", path = "/nav/share/{id}/dir")
     NavDirectory readDirByShare(@PathParameter("id") Long shareId, @QueryParameter(name="path") String path, UserContext userCtx);
 
+    @RequestMapping(method = "GET", path = "/nav/share/{id}/shortcut")
+    ShortcutResponse shortcutByShare(@PathParameter("id") Long shareId, @QueryParameter(name="path") String path);
+
     @RequestMapping(method = "GET", path = "/nav/bookmarks")
     List<NavResourceBookmark> listUserBookmarks(UserContext userCtx);
 
+    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/dir")
+    NavDirectory readDirByBookmark(@PathParameter("id") Long bookmarkId, @QueryParameter(name="path") String path, UserContext userCtx);
+
+    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/shortcut")
+    ShortcutResponse shortcutByBookmark(@PathParameter("id") Long bookmarkId, @QueryParameter(name="path") String path);
 }

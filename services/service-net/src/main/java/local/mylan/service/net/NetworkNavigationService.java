@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import local.mylan.common.api.Registration;
 import local.mylan.common.utils.ConfUtils;
@@ -60,6 +61,7 @@ import local.mylan.service.api.model.NavResource;
 import local.mylan.service.api.model.NavResourceBookmark;
 import local.mylan.service.api.model.NavResourceShare;
 import local.mylan.service.api.model.ShareType;
+import local.mylan.transport.api.streams.StreamSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,6 +73,12 @@ public final class NetworkNavigationService implements NavigationService {
         final var byDevice = CharSequence.compare(a.getDeviceIdentifier(), b.getDeviceIdentifier());
         return byDevice == 0 ? CharSequence.compare(a.getUsername(), b.getUsername()) : byDevice;
     };
+
+    private static final String SHORTCUT_FORMAT = "/%s%d.%s";
+    private static final Pattern SHORTCUT_PATTERN = Pattern.compile("/([abs])(\\d+)\\.(.*)");
+    private static final String SHORTCUT_ACCOUNT = "a";
+    private static final String SHORTCUT_SHARE = "s";
+    private static final String SHORTCUT_BOOKMARK = "b";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final NetworkNavigationServiceConf conf;
@@ -397,7 +405,21 @@ public final class NetworkNavigationService implements NavigationService {
     @Override
     public List<NavResourceBookmark> listUserBookmarks(final Integer userId) {
         return bookmarkMap.values().stream()
-            .filter(bookmark -> Objects.equals(bookmark.getUserId(), userId)).toList();
+            .filter(bookmark -> Objects.equals(bookmark.getUserId(), userId))
+            .map(NetworkNavigationService::copyBookmark).toList();
+    }
+
+    private static NavResourceBookmark copyBookmark(final NavResourceBookmark bookmark) {
+        final var copy = new NavResourceBookmark();
+        copy.setBookmarkId(bookmark.getBookmarkId());
+        copy.setUserId(bookmark.getUserId());
+        copy.setName(bookmark.getName());
+        copy.setDeviceIdentifier(bookmark.getDeviceIdentifier());
+        copy.setFile(bookmark.isFile());
+        copy.setAccountId(bookmark.getAccountId());
+        copy.setShareId(bookmark.getShareId());
+        copy.setPath(bookmark.getPath());
+        return copy;
     }
 
     private void onUserBookmarkCrud(final UserBookmarkCrudEvent event) {
@@ -415,9 +437,9 @@ public final class NetworkNavigationService implements NavigationService {
     @Override
     public NavDirectory readDeviceDirectoryByAccount(final Integer userId, final Integer accountId,
         final String path) {
+
         final var account = ensureUnlocked(validAccount(accountId, userId));
-        final var device = validDevice(account.getDeviceId());
-        final var dir = readDirectory(device, account, path);
+        final var dir = readDirectory(getPointer(account, path));
         dir.setAccount(copyAccount(account));
         setDirPaths(dir, path);
         return dir;
@@ -425,34 +447,59 @@ public final class NetworkNavigationService implements NavigationService {
 
     @Override
     public NavDirectory readDeviceDirectoryByShare(final Integer userId, final Long shareId, final String path) {
-        final var share = validShare(shareId);
-        if (share.isFile()) {
-            throw new IllegalArgumentException("Resource is not a directory");
-        }
-        final var account = ensureUnlocked(validAccount(share, userId));
-        final var device = validDevice(account.getDeviceId());
-        final var absPath = buildPath(share.getPath(), path);
-        final var dir = readDirectory(device, account, absPath);
+        final var share = ensureIsDir(validShare(shareId));
+        final var dir = readDirectory(getPointer(share, userId, path));
         dir.setTopResource(copyShare(share, Set.of()));
         setDirPaths(dir, path);
         return dir;
     }
 
-    private NavDirectory readDirectory(final Device device, final DeviceAccountWithCredentials account,
-        final String path) {
+    @Override
+    public NavDirectory readDeviceDirectoryByBookmark(final Integer userId, final Long bookmarkId, final String path) {
+        final var bookmark = ensureIsDir(validBookmark(bookmarkId, userId));
+        final var dir = readDirectory(getPointer(bookmark, userId, path));
+        dir.setTopResource(copyBookmark(bookmark));
+        setDirPaths(dir, path);
+        return dir;
+    }
 
-        final var accessor = validAccessor(device.getProtocol());
+    private NavPointer getPointer(final DeviceAccountWithCredentials account, final String path) {
+        return new NavPointer(validDevice(account.getDeviceId()), account, validPath(path));
+    }
+
+    private NavPointer getPointer(final NavResourceShare share, final Integer userId, final String path) {
+        return getPointer(validAccount(share, userId), joinPaths(share.getPath(), path));
+    }
+
+    private NavPointer getPointer(final NavResourceBookmark bookmark, final Integer userId, final String path) {
+        final String subPath = joinPaths(bookmark.getPath(), path);
+        if (bookmark.getAccountId() != null) {
+            final var account = ensureUnlocked(validAccount(bookmark.getAccountId(), userId));
+            return getPointer(account, subPath);
+        }
+        final var share = validShare(bookmark.getShareId());
+        return getPointer(share, userId, subPath);
+    }
+
+    private static <T extends NavResource> T ensureIsDir(final T resource) {
+        if (resource.isFile()) {
+            throw new IllegalArgumentException("Requested resource is not a directory");
+        }
+        return resource;
+    }
+
+    private NavDirectory readDirectory(final NavPointer pointer) {
+        final var accessor = validAccessor(pointer.device.getProtocol());
         if (conf.dirCacheEnabled()) {
-            final var key = new NavKey(account.getAccountId(),
-                path == null || path.isEmpty() || "/".equals(path) ? "" : path);
+            final var key = new NavKey(pointer.account.getAccountId(), pointer.path);
             try {
-                return copyDirectory(
-                    navDirectoryCache.get(key, () -> accessor.listDirectory(device, account, path)));
+                return copyDirectory(navDirectoryCache.get(key,
+                    () -> accessor.listDirectory(pointer.device, pointer.account, pointer.path)));
             } catch (ExecutionException e) {
                 throw new IllegalStateException(e);
             }
         }
-        return accessor.listDirectory(device, account, path);
+        return accessor.listDirectory(pointer.device, pointer.account, pointer.path);
     }
 
     private static NavDirectory copyDirectory(final NavDirectory dir) {
@@ -461,6 +508,52 @@ public final class NetworkNavigationService implements NavigationService {
         final var files = dir.getFiles() == null ? null :
             dir.getFiles().stream().map(fl -> new NavFile(fl.getName(), fl.getSize(), fl.getModified())).toList();
         return new NavDirectory(subdirs, files);
+    }
+
+    @Override
+    public String createShortcutByAccount(final Integer accountId, final String path) {
+        return SHORTCUT_FORMAT.formatted(SHORTCUT_ACCOUNT, accountId, validPath(path));
+    }
+
+    @Override
+    public String createShortcutByShare(final Long shareId, final String path) {
+        return SHORTCUT_FORMAT.formatted(SHORTCUT_SHARE, shareId, validPath(path));
+    }
+
+    @Override
+    public String createShortcutByBookmark(final Long bookmarkId, final String path) {
+        return SHORTCUT_FORMAT.formatted(SHORTCUT_BOOKMARK, bookmarkId, validPath(path));
+    }
+
+    @Override
+    public StreamSource getStreamSource(final String shortcut, final Integer userId) {
+        final var matcher = SHORTCUT_PATTERN.matcher(shortcut);
+        if (matcher.matches()) {
+            final var digits = matcher.group(2);
+            final var path = matcher.group(3);
+            switch (matcher.group(1)) {
+                case "a" -> {
+                    final var account = validAccount(Integer.parseInt(digits), userId);
+                    return getStreamSource(getPointer(account, path));
+                }
+                case "s" -> {
+                    final var share = validShare(Long.parseLong(digits));
+                    return getStreamSource(getPointer(share, userId, path));
+                }
+                case "b" -> {
+                    final var bookmark = validBookmark(Long.parseLong(digits), userId);
+                    return getStreamSource(getPointer(bookmark, userId, path));
+                }
+                default -> {
+                }
+            }
+        }
+        throw new IllegalArgumentException("Invalid shortcut");
+    }
+
+    private StreamSource getStreamSource(final NavPointer pointer) {
+        final var accessor = validAccessor(pointer.device().getProtocol());
+        return accessor.getStreamSource(pointer.device(), pointer.account(), pointer.path());
     }
 
     @Override
@@ -491,7 +584,7 @@ public final class NetworkNavigationService implements NavigationService {
     private DeviceAccountWithCredentials validAccount(final Integer accountId) {
         final var account = accountMap.get(accountId);
         if (account == null) {
-            throw new IllegalArgumentException("Device account with id % does not exuist.".formatted(accountId));
+            throw new IllegalArgumentException("Device account with id % does not exist.".formatted(accountId));
         }
         return account;
     }
@@ -524,26 +617,40 @@ public final class NetworkNavigationService implements NavigationService {
     private NavResourceShare validShare(final Long shareId) {
         final var share = shareMap.get(shareId);
         if (share == null) {
-            throw new IllegalArgumentException("Shared resource with id % does not exuist.".formatted(shareId));
+            throw new IllegalArgumentException("Shared resource with id % does not exist.".formatted(shareId));
         }
         return share;
     }
 
-    private static String buildPath(final String root, final String... parts) {
-        var path = Path.of(root);
-        for (var p : parts) {
-            if(p == null || p.isEmpty() || "/".equals(p)){
-                continue;
-            }
-            path = path.resolve(p.startsWith("/") ? p.substring(1) : p);
+    private NavResourceBookmark validBookmark(final Long bookmarkId, final Integer userId) {
+        final var bookmark = bookmarkMap.get(bookmarkId);
+        if (bookmark == null || !Objects.equals(userId, bookmark.getUserId())) {
+            // threat other user's bookmarks as non-existent
+            throw new IllegalArgumentException("Bookmark with id % does not exist.".formatted(bookmarkId));
         }
-        return path.toString();
+        return bookmark;
+    }
 
+    private static String joinPaths(final String parent, final String child) {
+        final var parentPath = validPath(parent);
+        final var childPath = validPath(child);
+        if (parentPath.isEmpty()) {
+            return childPath;
+        }
+        if (childPath.isEmpty()) {
+            return parentPath;
+        }
+        return Path.of(parentPath)
+            .resolve(childPath.startsWith("/") ? childPath.substring(1) : childPath).toString();
+    }
+
+    private static String validPath(final String path) {
+        return path == null || path.isEmpty() || "/".equals(path) ? "" : path;
     }
 
     private static void setDirPaths(final NavDirectory dir, final String path) {
         dir.setPath(path);
-        final var pathPrefix = path == null || path.isEmpty() || "/".equals(path) ? "/" : path + '/';
+        final var pathPrefix = validPath(path) + '/';
         if (dir.getSubDirs() != null) {
             dir.getSubDirs().forEach(navDir -> navDir.setPath(pathPrefix + navDir.getName()));
         }
@@ -553,5 +660,8 @@ public final class NetworkNavigationService implements NavigationService {
     }
 
     private record NavKey(Integer accountId, String path) {
+    }
+
+    private record NavPointer(Device device, DeviceAccountWithCredentials account, String path) {
     }
 }

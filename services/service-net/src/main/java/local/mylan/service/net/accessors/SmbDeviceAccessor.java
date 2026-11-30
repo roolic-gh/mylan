@@ -30,6 +30,7 @@ import local.mylan.service.api.model.DeviceAccountState;
 import local.mylan.service.api.model.DeviceProtocol;
 import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
+import local.mylan.transport.api.streams.StreamSource;
 import local.mylan.transport.smb.SmbClient;
 import local.mylan.transport.smb.exceptions.SmbAuthorizationException;
 import local.mylan.transport.smb.exceptions.SmbSessionSetupException;
@@ -127,6 +128,11 @@ public class SmbDeviceAccessor implements DeviceAccessor {
         } catch (InterruptedException | TimeoutException e) {
             throw new IllegalStateException("Cannot read from device "+ device.getIdentifier(), e);
         }
+    }
+
+    @Override
+    public StreamSource getStreamSource(final Device device, final HavingCredentials creds, final String path) {
+        throw new UnsupportedOperationException();
     }
 
     @Override
