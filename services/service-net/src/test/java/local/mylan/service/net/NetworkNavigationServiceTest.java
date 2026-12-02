@@ -518,11 +518,7 @@ class NetworkNavigationServiceTest {
         // accessor
         doReturn(SMB).when(accessor).protocol();
         doReturn(VALID).when(accessor).validateCredentials(device, account);
-        final var now = System.currentTimeMillis();
-        final var dir = new NavDirectory(
-            List.of(new NavDirectory(SUBDIR1), new NavDirectory(SUBDIR2)),
-            List.of(new NavFile(FILENAME1, 1024, now), new NavFile(FILENAME2, 1025, now))
-        );
+        final var dir = dir(List.of(SUBDIR1,SUBDIR2), List.of(FILENAME1,FILENAME2));
         doReturn(dir).when(accessor).listDirectory(device, account, DIR_PATH);
 
         // test
@@ -542,40 +538,47 @@ class NetworkNavigationServiceTest {
         // setup
         final var device = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
         final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
-        final var share = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
+        final var share1 = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
             DEVICE_NAME1);
-        final var shareFile = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, true, ShareType.ALL,
+        final var share2 = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL, DEVICE_NAME1);
+        final var shareFile = share(SHARE_ID3, ACCOUNT_ID1, SHARE_NAME3, SHARE_PATH3, true, ShareType.ALL,
             DEVICE_NAME1);
 
         doReturn(List.of(device)).when(navResourceService).getAllDevices();
         doReturn(List.of(account)).when(navResourceService).getAllAccountsWithCredentials();
-        doReturn(List.of(share, shareFile)).when(navResourceService).getAllSharedResources();
+        doReturn(List.of(share1, share2, shareFile)).when(navResourceService).getAllSharedResources();
 
         // accessor
         doReturn(SMB).when(accessor).protocol();
         doReturn(VALID).when(accessor).validateCredentials(device, account);
-        final var now = System.currentTimeMillis();
-        final var dir = new NavDirectory(
-            List.of(new NavDirectory(SUBDIR1), new NavDirectory(SUBDIR2)),
-            List.of(new NavFile(FILENAME1, 1024, now), new NavFile(FILENAME2, 1025, now))
-        );
-        final var fullPath = SHARE_PATH1 + DIR_PATH;
-        doReturn(dir).when(accessor).listDirectory(device, account, fullPath);
+        final var dir1 = dir(List.of(SUBDIR1), List.of(FILENAME1));
+        final var dir2 = dir(List.of(SUBDIR2), List.of(FILENAME2));
+        doReturn(dir1).when(accessor).listDirectory(device, account, SHARE_PATH1 + DIR_PATH);
+        doReturn(dir2).when(accessor).listDirectory(device, account, SHARE_PATH2 + DIR_PATH);
 
         // test
         service = new NetworkNavigationService(navResourceService, notificationService, List.of(accessor), CONF);
-        final var result = service.readDeviceDirectoryByShare(USER_ID2, SHARE_ID1, DIR_PATH);
+
+        // registerd user
+        final var result1 = service.readDeviceDirectoryByShare(USER_ID2, SHARE_ID1, DIR_PATH);
         // TODO add shares and bookmarks identified
-        assertNavDirectory(dir, result, DIR_PATH, Map.of(), Map.of());
-        final var topResource = assertInstanceOf(NavResourceShare.class, result.getTopResource());
-        assertShare(share, topResource, false);
+        assertNavDirectory(dir1, result1, DIR_PATH, Map.of(), Map.of());
+        final var topResource1 = assertInstanceOf(NavResourceShare.class, result1.getTopResource());
+        assertShare(share1, topResource1, false);
+
+        // eligible for guest
+        final var result2 = service.readDeviceDirectoryByShare(null, SHARE_ID2, DIR_PATH);
+        // TODO add shares and bookmarks identified
+        assertNavDirectory(dir2, result2, DIR_PATH, Map.of(), Map.of());
+        final var topResource2 = assertInstanceOf(NavResourceShare.class, result2.getTopResource());
+        assertShare(share2, topResource2, false);
 
         // not eligible for guest
         assertThrows(UnauthorizedException.class,
             () -> service.readDeviceDirectoryByShare(null, SHARE_ID1, DIR_PATH));
         // not a dir
         assertThrows(IllegalArgumentException.class,
-            () -> service.readDeviceDirectoryByShare(USER_ID2, SHARE_ID2, DIR_PATH));
+            () -> service.readDeviceDirectoryByShare(USER_ID2, SHARE_ID3, DIR_PATH));
     }
 
     @Test
@@ -599,12 +602,8 @@ class NetworkNavigationServiceTest {
         // accessor
         doReturn(SMB).when(accessor).protocol();
         doReturn(VALID).when(accessor).validateCredentials(device, account);
-        final var now = System.currentTimeMillis();
-        final var dir1 = new NavDirectory(
-            List.of(new NavDirectory(SUBDIR1)), List.of(new NavFile(FILENAME1, 1024, now)));
-        final var dir2 = new NavDirectory(
-            List.of(new NavDirectory(SUBDIR2)), List.of(new NavFile(FILENAME2, 1025, now))
-        );
+        final var dir1 = dir(List.of(SUBDIR1), List.of(FILENAME1));
+        final var dir2 = dir(List.of(SUBDIR2), List.of(FILENAME2));
         final var fullPath1 = BKM_PATH1 + DIR_PATH;
         final var fullPath2 = SHARE_PATH1 + BKM_PATH2 + DIR_PATH;
         doReturn(dir1).when(accessor).listDirectory(device, account, fullPath1);
@@ -636,28 +635,38 @@ class NetworkNavigationServiceTest {
             () -> service.readDeviceDirectoryByBookmark(USER_ID2, BKM_ID3, DIR_PATH));
     }
 
+    private static NavDirectory dir(final List<String> subdirNames, final List<String> filenames){
+        final var now = System.currentTimeMillis();
+        return new NavDirectory(
+            subdirNames.stream().map(NavDirectory::new).toList(),
+            filenames.stream().map(name -> new NavFile(name, 1024, now)).toList());
+    }
+
     @Test
     void streamSourceByShortcut() {
         // setup
         final var device = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
         final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
-        final var share = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
+        final var share1 = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
             DEVICE_NAME1);
+        final var share2 = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL, DEVICE_NAME1);
         final var bookmark = bookmarkByShare(BKM_ID1, USER_ID2, SHARE_ID1, BKM_NAME1, BKM_PATH1, false, DEVICE_NAME1);
 
         doReturn(List.of(device)).when(navResourceService).getAllDevices();
         doReturn(List.of(account)).when(navResourceService).getAllAccountsWithCredentials();
-        doReturn(List.of(share)).when(navResourceService).getAllSharedResources();
+        doReturn(List.of(share1, share2)).when(navResourceService).getAllSharedResources();
         doReturn(List.of(bookmark)).when(navResourceService).getAllBookmarks();
 
         // accessor
         doReturn(SMB).when(accessor).protocol();
         doReturn(VALID).when(accessor).validateCredentials(device, account);
 
-        final var pathByShare = SHARE_PATH1 + FILE_PATH;
+        final var pathByShare1 = SHARE_PATH1 + FILE_PATH;
+        final var pathByShare2 = SHARE_PATH2 + FILE_PATH;
         final var pathByBookmark = SHARE_PATH1 + BKM_PATH1 + FILE_PATH;
         doReturn(streamSource).when(accessor).getStreamSource(device, account, FILE_PATH);
-        doReturn(streamSource).when(accessor).getStreamSource(device, account, pathByShare);
+        doReturn(streamSource).when(accessor).getStreamSource(device, account, pathByShare1);
+        doReturn(streamSource).when(accessor).getStreamSource(device, account, pathByShare2);
         doReturn(streamSource).when(accessor).getStreamSource(device, account, pathByBookmark);
 
         // test
@@ -674,16 +683,21 @@ class NetworkNavigationServiceTest {
         final String shortcut2 = service.createShortcutByShare(SHARE_ID1, FILE_PATH);
         assertEquals(streamSource, service.getStreamSource(shortcut2, USER_ID1));
         assertEquals(streamSource, service.getStreamSource(shortcut2, USER_ID2));
-        verify(accessor, times(2)).getStreamSource(device, account, pathByShare);
+        verify(accessor, times(2)).getStreamSource(device, account, pathByShare1);
         // share is prohibited to guest
         assertThrows(UnauthorizedException.class, () -> service.getStreamSource(shortcut2, null));
 
+        // shortcut by share guest case
+        final String shortcut3 = service.createShortcutByShare(SHARE_ID2, FILE_PATH);
+        assertEquals(streamSource, service.getStreamSource(shortcut3, null));
+        verify(accessor, times(1)).getStreamSource(device, account, pathByShare2);
+
         // share by bookmark
-        final String shortcut3 = service.createShortcutByBookmark(BKM_ID1, FILE_PATH);
-        assertEquals(streamSource, service.getStreamSource(shortcut3, USER_ID2));
+        final String shortcut4 = service.createShortcutByBookmark(BKM_ID1, FILE_PATH);
+        assertEquals(streamSource, service.getStreamSource(shortcut4, USER_ID2));
         verify(accessor, times(1)).getStreamSource(device, account, pathByBookmark);
         // bookmark ownership validation
-        assertThrows(IllegalArgumentException.class, () -> service.getStreamSource(shortcut3, USER_ID1));
+        assertThrows(IllegalArgumentException.class, () -> service.getStreamSource(shortcut4, USER_ID1));
     }
 
     private static Device localDevice() {
