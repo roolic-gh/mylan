@@ -96,6 +96,10 @@ export class Client {
         this.request("GET", "/nav/account/" + accountId + "/dir" + subPath(path), callback);
     }
 
+    shortcutByAccount(accountId, path, callback) {
+        this.request("GET", "/nav/account/" + accountId + "/shortcut" + subPath(path), callback);
+    }
+
     getUserShareList(callback) {
         this.request("GET", "/nav/shares", callback);
     }
@@ -106,6 +110,18 @@ export class Client {
 
     readDirByShare(shareId, path, callback) {
         this.request("GET", "/nav/share/" + shareId + "/dir" + subPath(path), callback);
+    }
+
+    shortcutByShare(shareId, path, callback) {
+        this.request("GET", "/nav/share/" + shareId + "/shortcut" + subPath(path), callback);
+    }
+
+    readDirByBookmark(bookmarkId, path, callback) {
+        this.request("GET", "/nav/bookmark/" + bookmarkId + "/dir" + subPath(path), callback);
+    }
+
+    shortcutByBookmark(bookmarkId, path, callback) {
+        this.request("GET", "/nav/bookmark/" + bookmarkId + "/shortcut" + subPath(path), callback);
     }
 
     updateUserPassword(creds, callback) {

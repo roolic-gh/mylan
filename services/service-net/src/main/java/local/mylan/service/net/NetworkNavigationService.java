@@ -74,8 +74,8 @@ public final class NetworkNavigationService implements NavigationService {
         return byDevice == 0 ? CharSequence.compare(a.getUsername(), b.getUsername()) : byDevice;
     };
 
-    private static final String SHORTCUT_FORMAT = "/%s%d.%s";
-    private static final Pattern SHORTCUT_PATTERN = Pattern.compile("/([abs])(\\d+)\\.(.*)");
+    private static final String SHORTCUT_FORMAT = "%s%dx%s";
+    private static final Pattern SHORTCUT_PATTERN = Pattern.compile("([abs])(\\d+)x(.*)");
     private static final String SHORTCUT_ACCOUNT = "a";
     private static final String SHORTCUT_SHARE = "s";
     private static final String SHORTCUT_BOOKMARK = "b";

@@ -118,12 +118,22 @@ public class LocalFsAccessor implements DeviceAccessor {
     private record LocalStreamSource(File file) implements StreamSource {
 
         @Override
-        public InputStream inputStream() throws IOException {
+        public String filename() {
+            return file.getName();
+        }
+
+        @Override
+        public long length() {
+            return file.length();
+        }
+
+        @Override
+        public InputStream getInputStream() throws IOException {
             return new FileInputStream(file);
         }
 
         @Override
-        public DataInput dataInput() throws IOException {
+        public DataInput getDataInput() throws IOException {
             return new RandomAccessFile(file, "r");
         }
     }

@@ -25,13 +25,15 @@ export class App {
     client = null;
     user = null;
     sse = null;
+    streamCtx = null;
     nav = null;
 
-    constructor(selfContext, restContext, sseContext) {
+    constructor(selfContext, restContext, sseContext, streamContext) {
         this.ui = new MaterialUi(selfContext);
         this.client = new Client(restContext);
         this.user = new User();
         this.sse = new SseHandler(sseContext);
+        this.streamCtx = streamContext;
     }
 
     init() {
@@ -219,9 +221,34 @@ export class App {
         });
     }
 
+    executeByAccount(action, path, accountId) {
+        console.log("execute action=" + action + " path=" + path + " accountId=" + accountId);
+        if (action === "download") {
+            this.client.shortcutByAccount(accountId, path, (response) => this.download(response.shortcut));
+        }
+    }
+
+    executeByShare(action, path, shareId) {
+        console.log("execute action=" + action + " path=" + path + " shareId=" + shareId);
+        if (action === "download") {
+            this.client.shortcutByShare(shareId, path, (response) => this.download(response.shortcut));
+        }
+    }
+
+    executeByBookmark(action, path, bookmarkId) {
+        console.log("execute action=" + action + " path=" + path + " bookmarkId=" + bookmarkId);
+        if (action === "download") {
+            this.client.shortcutByBookmark(bookmarkId, path, (response) => this.download(response.shortcut));
+        }
+    }
+
     listUsers() {
         setNav("users");
         this.client.getUserList((users) => this.ui.drawUserList(users, this));
+    }
+
+    download(sourceId) {
+        window.open(this.streamCtx + "/bin/" + sourceId + "?download", "_parent");
     }
 
     addUser() {

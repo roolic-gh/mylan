@@ -29,9 +29,11 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
+import io.netty.handler.codec.http.DefaultHttpHeaders;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.ssl.SslHandler;
@@ -56,16 +58,27 @@ public final class ResponseUtils {
 
     public static FullHttpResponse responseWithContent(final HttpVersion version, final HttpResponseStatus status,
         final ByteBuf content, final CharSequence mediaType) {
-        final var response = new DefaultFullHttpResponse(version, status, content);
-        response.headers()
-            .set(CONTENT_TYPE, mediaType)
-            .setInt(CONTENT_LENGTH, response.content().readableBytes());
-        return response;
+
+        final var headers = new DefaultHttpHeaders().set(CONTENT_TYPE, mediaType)
+            .setInt(CONTENT_LENGTH, content.readableBytes());
+        return responseWithContent(version, status, headers, content);
     }
 
     public static FullHttpResponse responseWithContent(final HttpVersion version, final ByteBuf content,
         final CharSequence mediaType) {
         return responseWithContent(version, OK, content, mediaType);
+    }
+
+    public static FullHttpResponse responseWithContent(final HttpVersion version, final HttpHeaders headers, final ByteBuf content) {
+        return responseWithContent(version, OK, headers, content);
+    }
+
+    public static FullHttpResponse responseWithContent(final HttpVersion version, final HttpResponseStatus status,
+        final HttpHeaders headers, final ByteBuf content) {
+
+        final var response = new DefaultFullHttpResponse(version, status, content);
+        response.headers().set(headers);
+        return response;
     }
 
     public static FullHttpResponse redirectResponse(final HttpVersion version, final String redirectUrl) {

@@ -21,7 +21,11 @@ import java.io.InputStream;
 
 public interface StreamSource {
 
-    InputStream inputStream()  throws IOException;
+    String filename();
 
-    DataInput dataInput() throws IOException;
+    long length();
+
+    InputStream getInputStream()  throws IOException;
+
+    DataInput getDataInput() throws IOException;
 }

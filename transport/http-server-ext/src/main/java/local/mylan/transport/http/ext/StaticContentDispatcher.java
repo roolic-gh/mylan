@@ -19,7 +19,6 @@ import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_LENGTH;
 import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_TYPE;
 import static io.netty.handler.codec.http.HttpHeaderNames.ETAG;
 import static io.netty.handler.codec.http.HttpHeaderNames.IF_NONE_MATCH;
-import static io.netty.handler.codec.http.HttpHeaderNames.TRANSFER_ENCODING;
 import static io.netty.handler.codec.http.HttpHeaderValues.APPLICATION_OCTET_STREAM;
 import static io.netty.handler.codec.http.HttpResponseStatus.NOT_MODIFIED;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
@@ -35,11 +34,6 @@ import static local.mylan.transport.http.utils.ResponseUtils.unsupportedMethodRe
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.DefaultHttpResponse;
-import io.netty.handler.codec.http.HttpChunkedInput;
-import io.netty.handler.codec.http.HttpHeaderValues;
-import io.netty.handler.stream.ChunkedStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -51,6 +45,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import local.mylan.transport.api.ContextDispatcher;
 import local.mylan.transport.api.RequestContext;
+import local.mylan.transport.http.utils.StreamUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -148,19 +143,15 @@ public class StaticContentDispatcher implements ContextDispatcher {
                     buf.writeBytes(in, length);
                     ctx.sendResponse(response.replace(buf));
                 } catch (IOException e) {
-                    throw new IllegalStateException("Error reading resouece {}", e);
+                    throw new IllegalStateException("Error reading resource " + path, e);
                 }
             } else {
                 // send as chunk sequence
                 try {
-                    final var responseHeaders = new DefaultHttpResponse(ctx.protocolVersion(), OK, response.headers());
-                    responseHeaders.headers().set(TRANSFER_ENCODING, HttpHeaderValues.CHUNKED);
-                    final var chunkedInput = new HttpChunkedInput(
-                        new ChunkedStream(source.streamProvider.getInputStream(), CHUNK_SIZE));
-                    channelCtx.write(responseHeaders);
-                    sendNextChunk(channelCtx, chunkedInput, path, 0);
+                    StreamUtils.startChunkedOutput(channelCtx, ctx.protocolVersion(), response.headers(),
+                        source.streamProvider.getInputStream(), CHUNK_SIZE, path);
                 } catch (Exception e) {
-                    throw new IllegalStateException("Error building stream for resource" + path, e);
+                    throw new IllegalStateException("Error streaming resource " + path, e);
                 }
             }
         } else {
@@ -240,29 +231,6 @@ public class StaticContentDispatcher implements ContextDispatcher {
 
     private static String etag(final long modified, final long length) {
         return "%s-%s".formatted(Long.toHexString(modified), Long.toHexString(length));
-    }
-
-    private static void sendNextChunk(final ChannelHandlerContext channelCtx, final HttpChunkedInput chunkedInput,
-        final String resourcePath, int chunkCount) {
-        try {
-            final var nextChunk = chunkedInput.readChunk(channelCtx.alloc());
-            if (nextChunk == null) {
-                LOG.debug("Chunked file transfer completed for resource {}.", resourcePath);
-                chunkedInput.close();
-            } else {
-                LOG.trace("Sending chunk {} for resource {}", chunkCount, resourcePath);
-                channelCtx.writeAndFlush(nextChunk).addListener(future -> {
-                    if (future.isSuccess()) {
-                        sendNextChunk(channelCtx, chunkedInput, resourcePath, chunkCount + 1);
-                    } else {
-                        LOG.error("Sending chunk failed for resource {}", resourcePath, future.cause());
-                        chunkedInput.close();
-                    }
-                });
-            }
-        } catch (Exception e) {
-            LOG.error("Exception processing chunk for resource {}", resourcePath, e);
-        }
     }
 
     public enum SourceType {

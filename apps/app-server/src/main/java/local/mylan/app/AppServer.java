@@ -106,7 +106,7 @@ final class AppServer {
 
         // streaming
         final var sseDispatcher = new SseDispatcher("/sse", notificationService, 10_000L);
-        final var streamDispatcher = new StreamDispatcher("/stream", path -> null);
+        final var streamDispatcher = new StreamDispatcher("/stream", navigationService);
 
         // web ui
         boolean devMode = true; // TODO make configurable
@@ -115,15 +115,16 @@ final class AppServer {
             uiDispatcher = new StaticContentDispatcher("/ui",
                 "apps/web-ui/src/main/resources/mylan/web-ui", FILE_SYSTEM);
             uiDispatcher.setCheckFileUpdates(true);
-            uiDispatcher.substitute("/index.html", Map.of(
-                "${SELF_CONTEXT}", "/ui", "${LIBS_CONTEXT}", "/ui/target-libs",
-                "${REST_CONTEXT}", "/rest", "${SSE_CONTEXT}", "/sse"));
         } else {
             uiDispatcher = new StaticContentDispatcher("/ui", "/mylan/web-ui");
-            uiDispatcher.substitute("/index.html", Map.of(
-                "${SELF_CONTEXT}", "/ui", "${LIBS_CONTEXT}", "/ui/libs",
-                "${REST_CONTEXT}", "/rest", "${SSE_CONTEXT}", "/sse"));
         }
+        final var substituteMap = Map.of(
+            "${SELF_CONTEXT}", "/ui",
+            "${LIBS_CONTEXT}", devMode ? "/ui/target-libs" : "/ui/libs",
+            "${REST_CONTEXT}", "/rest",
+            "${SSE_CONTEXT}", "/sse",
+            "${STREAM_CONTEXT}", "/stream");
+        uiDispatcher.substitute("/index.html", substituteMap);
 
         // http server
         final var dispatcher = CompositeDispatcher.builder()

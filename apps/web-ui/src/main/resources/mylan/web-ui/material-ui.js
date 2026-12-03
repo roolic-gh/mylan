@@ -247,7 +247,7 @@ export class MaterialUi {
     drawDirByAccount(dir, app) {
         const accountId = dir.account.accountId;
         const browseFunc = (path) => app.browseAccount(accountId, path)
-        const execFunc = (path, action) => app.executeByAccount(action, path, accountId);
+        const execFunc = (action, path) => app.executeByAccount(action, path, accountId);
         const bc = breadcrumbs(
             () => app.listResources("resources-accounts"),
             a(extName(dir.account), () => app.browseAccount(accountId), "account_box"),
@@ -258,7 +258,7 @@ export class MaterialUi {
     drawDirByShare(dir, app) {
         const shareId = dir.topResource.shareId;
         const browseFunc = (path) => app.browseShare(shareId, path);
-        const execFunc = (path, action) => app.executeByShare(action, path, shareId);
+        const execFunc = (action, path) => app.executeByShare(action, path, shareId);
         const bc = breadcrumbs(
             this.browseRefAction ? this.browseRefAction : () => app.dashboard(),
             a(extName(dir.topResource), () => app.browseShare(shareId), "folder_special"),
@@ -393,7 +393,7 @@ function shareListRow(share, app) {
     if (share.file) {
         // TODO file icon and actions depending on type
         row.append(td(name, "file_present"));
-        actions.push(a("Download", () => app.downloadByShare(share.shareId, ""), "download"))
+        actions.push(a("Download", () => app.executeByShare(share.shareId, ""), "download"))
     } else {
         row.append(td(a(name, () => app.browseShare(share.shareId, ""), "folder_special")));
         actions.push(a("Browse", () => app.browseShare(share.shareId, ""), "outbound"));
@@ -413,11 +413,15 @@ function navSubdirRow(dir, app, browseFunc, canSetShare) {
 }
 
 function navFileRow(file, app, execFunc, canSetShare) {
-    const row = tr("nav-file-" + nextId());
+    const id = nextId();
+    const row = tr("nav-file-" + id);
+    const download = a("Download", () => execFunc("download", file.path), "download");
+    const actions = [download];
     row.append(
         td(file.name),
         td(timestamp(file.modified)),
-        td(fileSize(file.size))
+        td(fileSize(file.size)),
+        actionTd("act-file-" + id, actions)
     );
     return row;
 }
