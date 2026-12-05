@@ -19,9 +19,12 @@ import static io.netty.buffer.Unpooled.wrappedBuffer;
 import static io.netty.handler.codec.http.HttpHeaderNames.ACCEPT;
 import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_LENGTH;
 import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_TYPE;
+import static io.netty.handler.codec.http.HttpHeaderNames.TRANSFER_ENCODING;
+import static io.netty.handler.codec.http.HttpHeaderValues.CHUNKED;
 import static local.mylan.transport.http.utils.RequestUtils.buildRequestContext;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import io.netty.buffer.ByteBufUtil;
@@ -29,18 +32,21 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.http.DefaultFullHttpRequest;
+import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
+import io.netty.handler.codec.http.HttpContent;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
+import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.handler.codec.http.QueryStringEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import local.mylan.transport.api.ContextDispatcher;
 import local.mylan.transport.api.UserContext;
-import org.junit.jupiter.api.Assertions;
 
 public final class HttpTestUtils {
     public static final String DEFAUT_HOST = "192.168.1.100:8080";
@@ -56,7 +62,7 @@ public final class HttpTestUtils {
     }
 
     public static FullHttpRequest httpRequest(final HttpMethod method, final String uri) {
-        final var request = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, method, uri) ;
+        final var request = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, method, uri);
         request.headers().set(HttpHeaderNames.HOST, DEFAUT_HOST);
         return request;
     }
@@ -69,8 +75,8 @@ public final class HttpTestUtils {
     }
 
     public static FullHttpRequest httpRequest(final HttpMethod method, final String uri,
-           final CharSequence contentMediaType, final CharSequence acceptMediaType, final byte[] content) {
-        final var request = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, method, uri, wrappedBuffer(content)) ;
+        final CharSequence contentMediaType, final CharSequence acceptMediaType, final byte[] content) {
+        final var request = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, method, uri, wrappedBuffer(content));
         request.headers().set(HttpHeaderNames.HOST, DEFAUT_HOST)
             .set(CONTENT_TYPE, contentMediaType)
             .setInt(CONTENT_LENGTH, content.length)
@@ -84,7 +90,7 @@ public final class HttpTestUtils {
     }
 
     public static void assertResponse(final FullHttpResponse response, final HttpResponseStatus expectedStatus,
-            final String expectedMediaType, final byte[] expectedContent) {
+        final String expectedMediaType, final byte[] expectedContent) {
         assertResponse(response, expectedStatus);
         assertEquals(expectedMediaType, response.headers().get(CONTENT_TYPE));
         assertEquals(expectedContent.length, response.headers().getInt(CONTENT_LENGTH));
@@ -105,24 +111,49 @@ public final class HttpTestUtils {
                 try {
                     if (request.uri().startsWith(contextPath)) {
                         final var requestCtx = buildRequestContext(ctx, request, contextPath, userCtx);
-                        if (!dispatcher.dispatch(requestCtx)){
+                        if (!dispatcher.dispatch(requestCtx)) {
                             ctx.writeAndFlush(ResponseUtils.notFoundResponse(request.protocolVersion()));
                         }
                     }
                 } catch (RuntimeException e) {
-                     ctx.writeAndFlush(ResponseUtils.notFoundResponse(request.protocolVersion()));
+                    ctx.writeAndFlush(ResponseUtils.notFoundResponse(request.protocolVersion()));
                 }
             }
         });
         return channel;
     }
 
-    public static FullHttpResponse executeRequest(final EmbeddedChannel channel,
-        final FullHttpRequest request) {
+    public static FullHttpResponse executeRequest(final EmbeddedChannel channel, final FullHttpRequest request) {
+
         channel.writeOneInbound(request);
         channel.checkException();
         final var response = channel.readOutbound();
-        return Assertions.assertInstanceOf(FullHttpResponse.class, response);
+        return assertInstanceOf(FullHttpResponse.class, response);
+    }
+
+    public static FullHttpResponse executeRequestReadChunked(final EmbeddedChannel channel,
+        final FullHttpRequest request) {
+
+        channel.writeOneInbound(request);
+        channel.checkException();
+        final var head = assertInstanceOf(HttpResponse.class, channel.readOutbound());
+        assertEquals(CHUNKED.toString(), head.headers().get(TRANSFER_ENCODING));
+        final var cl = head.headers().get(CONTENT_LENGTH);
+        assertNotNull(cl);
+        // aggregate packets
+        final var bytes = new byte[Integer.parseInt(cl)];
+        final var buf = wrappedBuffer(bytes);
+        buf.writerIndex(0);
+        while (buf.writableBytes() > 0) {
+            final var packet = assertInstanceOf(HttpContent.class, channel.readOutbound());
+            buf.writeBytes(packet.content());
+        }
+        // last empty content piece
+        assertInstanceOf(LastHttpContent.class, channel.readOutbound());
+        // return aggregated
+        final var response = new DefaultFullHttpResponse(head.protocolVersion(), head.status(), buf);
+        response.headers().set(head.headers());
+        return response;
     }
 
 }

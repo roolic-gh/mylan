@@ -30,10 +30,12 @@ import static local.mylan.transport.http.utils.ResponseUtils.notFoundResponse;
 import static local.mylan.transport.http.utils.ResponseUtils.redirectResponse;
 import static local.mylan.transport.http.utils.ResponseUtils.simpleResponse;
 import static local.mylan.transport.http.utils.ResponseUtils.unsupportedMethodResponse;
+import static local.mylan.transport.http.utils.StreamUtils.startChunkedOutput;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import io.netty.buffer.Unpooled;
+import io.netty.handler.stream.ChunkedStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -45,7 +47,6 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import local.mylan.transport.api.ContextDispatcher;
 import local.mylan.transport.api.RequestContext;
-import local.mylan.transport.http.utils.StreamUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -148,8 +149,8 @@ public class StaticContentDispatcher implements ContextDispatcher {
             } else {
                 // send as chunk sequence
                 try {
-                    StreamUtils.startChunkedOutput(channelCtx, ctx.protocolVersion(), response.headers(),
-                        source.streamProvider.getInputStream(), CHUNK_SIZE, path);
+                    final var chunkedInput = new ChunkedStream(source.streamProvider.getInputStream(), CHUNK_SIZE);
+                    startChunkedOutput(channelCtx, ctx.protocolVersion(), response.headers(), chunkedInput, path);
                 } catch (Exception e) {
                     throw new IllegalStateException("Error streaming resource " + path, e);
                 }

@@ -15,17 +15,19 @@
  */
 package local.mylan.transport.http.utils;
 
+import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_RANGE;
 import static io.netty.handler.codec.http.HttpHeaderNames.TRANSFER_ENCODING;
+import static io.netty.handler.codec.http.HttpHeaderValues.CHUNKED;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
+import static io.netty.handler.codec.http.HttpResponseStatus.PARTIAL_CONTENT;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.DefaultHttpResponse;
 import io.netty.handler.codec.http.HttpChunkedInput;
-import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpVersion;
-import io.netty.handler.stream.ChunkedStream;
-import java.io.InputStream;
+import io.netty.handler.stream.ChunkedInput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,11 +39,12 @@ public final class StreamUtils {
     }
 
     public static void startChunkedOutput(final ChannelHandlerContext channelCtx, final HttpVersion version,
-        final HttpHeaders headers, final InputStream input, final int chunkSize, final String identifier){
+        final HttpHeaders headers, final ChunkedInput<ByteBuf> input, final String identifier){
 
-        final var responseHeaders = new DefaultHttpResponse(version, OK, headers);
-        responseHeaders.headers().set(TRANSFER_ENCODING, HttpHeaderValues.CHUNKED);
-        final var chunkedInput = new HttpChunkedInput(new ChunkedStream(input, chunkSize));
+        final var status = headers.contains(CONTENT_RANGE) ? PARTIAL_CONTENT : OK;
+        final var responseHeaders = new DefaultHttpResponse(version, status, headers);
+        responseHeaders.headers().set(TRANSFER_ENCODING, CHUNKED);
+        final var chunkedInput = new HttpChunkedInput(input);
         channelCtx.write(responseHeaders);
         sendNextChunk(channelCtx, chunkedInput, identifier, 0);
     }

@@ -51,8 +51,17 @@ public final class ResponseUtils {
 
     public static FullHttpResponse simpleResponse(final HttpVersion version, final HttpResponseStatus status,
         final CharSequence headerName, final String headerValue) {
+
         final var response = simpleResponse(version, status);
         response.headers().set(headerName, headerValue);
+        return response;
+    }
+
+    public static FullHttpResponse simpleResponse(final HttpVersion version, final HttpResponseStatus status,
+        final HttpHeaders headers) {
+
+        final var response = simpleResponse(version, status);
+        response.headers().set(headers);
         return response;
     }
 
@@ -69,7 +78,8 @@ public final class ResponseUtils {
         return responseWithContent(version, OK, content, mediaType);
     }
 
-    public static FullHttpResponse responseWithContent(final HttpVersion version, final HttpHeaders headers, final ByteBuf content) {
+    public static FullHttpResponse responseWithContent(final HttpVersion version, final HttpHeaders headers,
+        final ByteBuf content) {
         return responseWithContent(version, OK, headers, content);
     }
 
