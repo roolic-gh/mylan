@@ -1,7 +1,10 @@
 # MyLAN Project Documentation 
 
-Index of Content
+Table of Content
 
 - Subsystems Overview
-  - [User Management](user-mgmt.md)
+  - [User Management](design-user-mgmt)
+  - [Network Resources](design-resources.md)
 
+
+- [References](refs.md)

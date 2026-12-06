@@ -19,9 +19,9 @@ Project utilizes author's experience (as a software developer) into something us
 - [x] SMB Client (partially)
 - [ ] NFS Client
 - [x] Device Account Management
-- [ ] Browsing remote device -- in progress
-- [ ] Shares and bookmarks
-- [ ] Download
+- [x] Browsing remote device (SMB only)
+- [ ] Shares and bookmarks -- in progress
+- [x] Download
 - [ ] Stream media from remote device
 
 ### Source code mirrors
