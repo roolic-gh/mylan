@@ -111,11 +111,12 @@ export class App {
         } else if (!isGuest && navId.startsWith("dashboard-")) {
             this.dashboard(navId.substring(10));
         } else if (navId.startsWith("browse-")) {
-            const subs = navId.substring(7).split("/", 3);
+            const subs = navId.substring(7).split("/");
+            const path = "/" + (subs.length > 2 ? subs.slice(2).join("/") : "");
             if (!isGuest && subs[0] === "account") {
-                this.browseAccount(subs[1], '/' + subs[2]);
+                this.browseAccount(subs[1], path);
             } else if (subs[0] === "share") {
-                this.browseShare(subs[1], '/' + subs[2]);
+                this.browseShare(subs[1], path);
             } else {
                 this.dashboard()
             }
@@ -210,14 +211,14 @@ export class App {
     browseAccount(accountId, path) {
         this.client.readDirByAccount(accountId, path ? path : "", (response) => {
             setNav("browse-account/" + accountId + (path ? path : "/"));
-            this.ui.drawDirByAccount(response, this);
+            this.ui.drawDir(response, this);
         });
     }
 
     browseShare(shareId, path) {
         this.client.readDirByShare(shareId, path ? path : "", (response) => {
             setNav("browse-share/" + shareId + (path ? path : "/"));
-            this.ui.drawDirByShare(response, this);
+            this.ui.drawDir(response, this);
         });
     }
 
@@ -240,6 +241,10 @@ export class App {
         if (action === "download") {
             this.client.shortcutByBookmark(bookmarkId, path, (response) => this.download(response.shortcut));
         }
+    }
+
+    refreshDir(sortBy, toggleSortDirection) {
+        this.ui.reDrawDir(sortBy, toggleSortDirection, this);
     }
 
     listUsers() {

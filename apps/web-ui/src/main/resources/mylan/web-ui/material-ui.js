@@ -21,6 +21,9 @@ export class MaterialUi {
     curUser = null;
     curModal = null;
     devices = null;
+    navDir = null;
+    sortBy = "name";
+    sortAsc = true;
     browseRefAction = null;
 
     constructor(selfContext) {
@@ -244,39 +247,70 @@ export class MaterialUi {
         );
     }
 
-    drawDirByAccount(dir, app) {
-        const accountId = dir.account.accountId;
-        const browseFunc = (path) => app.browseAccount(accountId, path)
-        const execFunc = (action, path) => app.executeByAccount(action, path, accountId);
-        const bc = breadcrumbs(
-            () => app.listResources("resources-accounts"),
-            a(extName(dir.account), () => app.browseAccount(accountId), "account_box"),
-            dir.path, browseFunc);
-        this.drawDirDetails(dir, app, bc, browseFunc, execFunc, true);
+    drawDir(dir, app) {
+        this.navDir = dir;
+        if (dir.account != null) {
+            // by account
+            const accountId = dir.account.accountId;
+            const browseFunc = (path) => app.browseAccount(accountId, path)
+            const execFunc = (action, path) => app.executeByAccount(action, path, accountId);
+            const bc = breadcrumbs(
+                () => app.listResources("resources-accounts"),
+                a(extName(dir.account), () => app.browseAccount(accountId), "account_box"),
+                dir.path, browseFunc);
+            this.drawDirDetails(dir, app, bc, browseFunc, execFunc);
+            return;
+        }
+        const topRes = dir.topResource;
+        if (topRes && topRes.shareId && !topRes.bookmarkId) {
+            // by share
+            const shareId = topRes.shareId;
+            const browseFunc = (path) => app.browseShare(shareId, path);
+            const execFunc = (action, path) => app.executeByShare(action, path, shareId);
+            const bc = breadcrumbs(
+                this.browseRefAction ? this.browseRefAction : () => app.dashboard(),
+                a(extName(dir.topResource), () => app.browseShare(shareId), "folder_special"),
+                dir.path, browseFunc);
+            this.drawDirDetails(dir, app, bc, browseFunc, execFunc);
+            return;
+        }
+        if (topRes && topRes.bookmarkId) {
+            // TODO by bookmark
+        }
     }
 
-    drawDirByShare(dir, app) {
-        const shareId = dir.topResource.shareId;
-        const browseFunc = (path) => app.browseShare(shareId, path);
-        const execFunc = (action, path) => app.executeByShare(action, path, shareId);
-        const bc = breadcrumbs(
-            this.browseRefAction ? this.browseRefAction : () => app.dashboard(),
-            a(extName(dir.topResource), () => app.browseShare(shareId), "folder_special"),
-            dir.path, browseFunc);
-        this.drawDirDetails(dir, app, bc, browseFunc, execFunc, true);
+    reDrawDir(newSortBy, toggleSortDirection, app) {
+        if (this.navDir) {
+            if (newSortBy) {
+                this.sortBy = newSortBy;
+            }
+            if (toggleSortDirection) {
+                this.sortAsc = !this.sortAsc;
+            }
+            this.drawDir(this.navDir, app);
+        }
     }
 
-    drawDirDetails(dir, app, dirBc, browseFunc, execFunc, canSetShare) {
+    drawDirDetails(dir, app, dirBc, browseFunc, execFunc) {
+        const canSetShare = dir.account != null;
         setContent(fromTemplate("nav-dir-template"));
         setContent(dirBc, "nav-dir-breadcrumbs");
         const tables = [];
         if (dir.subDirs && dir.subDirs.length > 0) {
+            dir.subDirs.sort(sorter("name", this.sortAsc));
             tables.push(table(dir.subDirs, d => navSubdirRow(d, app, browseFunc, canSetShare), ["highlight"]));
         }
         if (dir.files && dir.files.length > 0) {
+            dir.files.sort(sorter(this.sortBy, this.sortAsc));
             tables.push(table(dir.files, f => navFileRow(f, app, execFunc, canSetShare), ["highlight"]));
         }
-        if (tables.length < 1) {
+        if (tables.length > 0) {
+            setVisible("nav-dir-actions", true);
+            const selector = byId("dir-sortby-selector");
+            selector.value = this.sortBy;
+            M.FormSelect.init(selector, {});
+            byId("dir-sort-dir-link").append(icon(this.sortAsc ? "arrow_upward" : "arrow_downward"));
+        } else {
             tables.push(elm("i", "Directory is empty"));
         }
         setContent(tables, "nav-dir-tables");
@@ -424,6 +458,28 @@ function navFileRow(file, app, execFunc, canSetShare) {
         actionTd("act-file-" + id, actions)
     );
     return row;
+}
+
+function sortDir(dir, sortBy, sortDrc) {
+    console.log("Sort dir ", dir, sortBy, sortDrc);
+
+}
+
+function sorter(sortBy, asc) {
+    if (sortBy === "size") {
+        return asc
+            ? (a, b) => parseInt(a.size) - parseInt(b.size)
+            : (a, b) => parseInt(b.size) - parseInt(a.size)
+    }
+    if (sortBy === "modified") {
+        return asc
+            ? (a, b) => parseInt(a.modified) - parseInt(b.modified)
+            : (a, b) => parseInt(b.modified) - parseInt(a.modified)
+    }
+    return asc
+        ? (a, b) => a.name.localeCompare(b.name)
+        : (a, b) => b.name.localeCompare(a.name);
+
 }
 
 function table(items, rowBuilder, classes) {

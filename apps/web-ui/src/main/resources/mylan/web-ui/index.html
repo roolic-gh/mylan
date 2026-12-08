@@ -39,7 +39,7 @@
     <!-- navbar -->
     <nav>
         <div class="nav-wrapper blue-grey darken-3">
-            <a href="#" onclick="app.dashboard()" class="left brand-logo">MyLAN</a>
+            <a href="#" onclick="app.dashboard()" class="left brand-logo">My<B>LAN</B></a>
             <ul class="right">
                 <li id="dashboard-menu-item"><a href="#" onclick="app.dashboard()">Dashboard</a></li>
                 <li id="resources-menu-item"><a href="#" onclick="app.listResources()">Resources</a></li>
@@ -335,6 +335,15 @@
 
     <!-- nav directory -->
     <template id="nav-dir-template">
+        <div id="nav-dir-actions" class="right hide">
+            <i class="material-icons">sort</i>
+            <select id="dir-sortby-selector" onchange="app.refreshDir(this.value, false)">
+                <option value="name">By name</option>
+                <option value="size">By size</option>
+                <option value="modified">By update time</option>
+            </select>
+            <a id="dir-sort-dir-link" href="#" onclick="app.refreshDir(null, true)"></a>
+        </div>
         <h3>Files & Folders</h3>
         <div id="nav-dir-breadcrumbs" class="row nav-wrapper breadcrumbs-container"></div>
         <div id="nav-dir-tables"></div>

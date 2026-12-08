@@ -2,13 +2,18 @@ body {
     background-color: white;
 }
 
+.brand-logo {
+    margin-left: 15px;
+}
+
 tr.inactive {
     color: grey;
 }
 
 td .material-icons,
 td a .material-icons,
-.breadcrumbs-container a .material-icons {
+.breadcrumbs-container a .material-icons,
+#nav-dir-actions .material-icons {
     vertical-align: middle;
     margin-right: 5px;
     /* font-size: 1em; */
@@ -28,8 +33,9 @@ a:hover {
     cursor: pointer;
 }
 
+td a,
 .tabs .tab a,
-td a {
+#nav-dir-actions a {
     color: black;
 }
 
@@ -52,4 +58,9 @@ td a {
     color: black;
     font-size: 18px;
     margin-right: 10px;
+}
+
+#nav-dir-actions .select-wrapper {
+    display: inline-block;
+    width: 150px;
 }
