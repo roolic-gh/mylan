@@ -18,8 +18,10 @@ package local.mylan.service.api.model;
 public class NavResource {
 
     private Integer accountId;
+    private String accountUsername;
     private String deviceIdentifier;
     private Long shareId;
+    private String shareName;
     private Long bookmarkId;
     private String name;
     private String path;
@@ -31,6 +33,14 @@ public class NavResource {
 
     public void setAccountId(final Integer accountId) {
         this.accountId = accountId;
+    }
+
+    public String getAccountUsername() {
+        return accountUsername;
+    }
+
+    public void setAccountUsername(final String accountUsername) {
+        this.accountUsername = accountUsername;
     }
 
     public String getDeviceIdentifier() {
@@ -47,6 +57,14 @@ public class NavResource {
 
     public void setShareId(final Long shareId) {
         this.shareId = shareId;
+    }
+
+    public String getShareName() {
+        return shareName;
+    }
+
+    public void setShareName(final String shareName) {
+        this.shareName = shareName;
     }
 
     public Long getBookmarkId() {

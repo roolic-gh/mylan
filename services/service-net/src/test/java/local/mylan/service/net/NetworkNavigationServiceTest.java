@@ -239,18 +239,19 @@ class NetworkNavigationServiceTest {
         // existing devices
         final var device1 = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
         final var device2 = device(DEVICE_ID2, DEVICE_NAME2, NFS, List.of(IP2), null);
-        doReturn(List.of(device1, device2)).when(navResourceService).getAllDevices();
+        final var device3 = device(DEVICE_ID3, DEVICE_NAME2, NFS, List.of(IP3), null);
+        doReturn(List.of(device1, device2, device3)).when(navResourceService).getAllDevices();
 
         // existing accounts
-        final var account1 = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
-        final var account2 = accountWithCreds(ACCOUNT_ID2, USER_ID2, DEVICE_ID2, USERNAME1, PASSWORD1, null);
-        final var account3 = accountWithCreds(ACCOUNT_ID3, USER_ID2, DEVICE_ID3, USERNAME2, PASSWORD2, null);
+        final var account1 = accountWithCreds(ACCOUNT_ID1, USER_ID1, device1, USERNAME1, PASSWORD1, null);
+        final var account2 = accountWithCreds(ACCOUNT_ID2, USER_ID2, device2, USERNAME1, PASSWORD1, null);
+        final var account3 = accountWithCreds(ACCOUNT_ID3, USER_ID2, device3, USERNAME2, PASSWORD2, null);
         doReturn(List.of(account1, account2, account3)).when(navResourceService).getAllAccountsWithCredentials();
         // account update
-        final var account1upd = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME2, PASSWORD2, KEY);
+        final var account1upd = accountWithCreds(ACCOUNT_ID1, USER_ID1, device1, USERNAME2, PASSWORD2, KEY);
         doReturn(account1upd).when(navResourceService).getAccountWithCredentials(ACCOUNT_ID1);
         // account create
-        final var account4 = accountWithCreds(ACCOUNT_ID4, USER_ID2, DEVICE_ID1, USERNAME2, PASSWORD2, null);
+        final var account4 = accountWithCreds(ACCOUNT_ID4, USER_ID2, device1, USERNAME2, PASSWORD2, null);
         doReturn(account4).when(navResourceService).getAccountWithCredentials(ACCOUNT_ID4);
 
         // accessor
@@ -366,8 +367,8 @@ class NetworkNavigationServiceTest {
         doReturn(List.of(device, localDevice())).when(navResourceService).getAllDevices();
 
         // existing accounts
-        final var account1 = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
-        final var account2 = accountWithCreds(ACCOUNT_ID2, USER_ID2, DEVICE_ID1, USERNAME2, PASSWORD2, null);
+        final var account1 = accountWithCreds(ACCOUNT_ID1, USER_ID1, device, USERNAME1, PASSWORD1, null);
+        final var account2 = accountWithCreds(ACCOUNT_ID2, USER_ID2, device, USERNAME2, PASSWORD2, null);
         doReturn(List.of(localAccount(), account1, account2))
             .when(navResourceService).getAllAccountsWithCredentials();
         // user accounts
@@ -388,11 +389,11 @@ class NetworkNavigationServiceTest {
         )).when(navResourceService).getAllSharedResources();
         final var localShare = localShareWithDevice();
         final var share1 =
-            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, IS_DIR, ShareType.REGISTERED, DEVICE_NAME1);
+            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, IS_DIR, ShareType.REGISTERED, account1);
         final var share2 =
-            share(SHARE_ID2, ACCOUNT_ID2, SHARE_NAME2, SHARE_PATH2, IS_DIR, ShareType.NONE, DEVICE_NAME1);
+            share(SHARE_ID2, ACCOUNT_ID2, SHARE_NAME2, SHARE_PATH2, IS_DIR, ShareType.NONE, account2);
         final var share3 =
-            share(SHARE_ID3, ACCOUNT_ID2, SHARE_NAME3, SHARE_PATH3, IS_FILE, ShareType.REGISTERED, DEVICE_NAME1);
+            share(SHARE_ID3, ACCOUNT_ID2, SHARE_NAME3, SHARE_PATH3, IS_FILE, ShareType.REGISTERED, account2);
 
         // test
         service = new NetworkNavigationService(navResourceService, notificationService, List.of(accessor), CONF);
@@ -413,9 +414,9 @@ class NetworkNavigationServiceTest {
             share(SHARE_ID4, ACCOUNT_ID1, SHARE_NAME4, SHARE_PATH4, IS_DIR, ShareType.ALL), CrudOperation.CREATE));
 
         final var share1updated =
-            share(SHARE_ID1, ACCOUNT_ID1, NAME_UPDATED, SHARE_PATH1, IS_DIR, ShareType.NONE, DEVICE_NAME1);
+            share(SHARE_ID1, ACCOUNT_ID1, NAME_UPDATED, SHARE_PATH1, IS_DIR, ShareType.NONE, account1);
         final var share4 =
-            share(SHARE_ID4, ACCOUNT_ID1, SHARE_NAME4, SHARE_PATH4, IS_DIR, ShareType.ALL, DEVICE_NAME1);
+            share(SHARE_ID4, ACCOUNT_ID1, SHARE_NAME4, SHARE_PATH4, IS_DIR, ShareType.ALL, account1);
 
         // validate updated
         assertShareList(List.of(localShare, share4), service.listShares(USER_ID_GUEST), Set.of());
@@ -441,8 +442,8 @@ class NetworkNavigationServiceTest {
         doReturn(List.of(device, localDevice())).when(navResourceService).getAllDevices();
 
         // existing accounts
-        final var account1 = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
-        final var account2 = accountWithCreds(ACCOUNT_ID2, USER_ID2, DEVICE_ID1, USERNAME2, PASSWORD2, null);
+        final var account1 = accountWithCreds(ACCOUNT_ID1, USER_ID1, device, USERNAME1, PASSWORD1, null);
+        final var account2 = accountWithCreds(ACCOUNT_ID2, USER_ID2, device, USERNAME2, PASSWORD2, null);
         doReturn(List.of(localAccount(), account1, account2))
             .when(navResourceService).getAllAccountsWithCredentials();
 
@@ -511,14 +512,14 @@ class NetworkNavigationServiceTest {
     void readDirByAccount() {
         // setup
         final var device = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
-        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
+        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, device, USERNAME1, PASSWORD1, null);
         doReturn(List.of(device)).when(navResourceService).getAllDevices();
         doReturn(List.of(account)).when(navResourceService).getAllAccountsWithCredentials();
 
         // accessor
         doReturn(SMB).when(accessor).protocol();
         doReturn(VALID).when(accessor).validateCredentials(device, account);
-        final var dir = dir(List.of(SUBDIR1,SUBDIR2), List.of(FILENAME1,FILENAME2));
+        final var dir = dir(List.of(SUBDIR1, SUBDIR2), List.of(FILENAME1, FILENAME2));
         doReturn(dir).when(accessor).listDirectory(device, account, DIR_PATH);
 
         // test
@@ -537,12 +538,11 @@ class NetworkNavigationServiceTest {
     void readDirByShare() {
         // setup
         final var device = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
-        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
+        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, device, USERNAME1, PASSWORD1, null);
         final var share1 = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
-            DEVICE_NAME1);
-        final var share2 = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL, DEVICE_NAME1);
-        final var shareFile = share(SHARE_ID3, ACCOUNT_ID1, SHARE_NAME3, SHARE_PATH3, true, ShareType.ALL,
-            DEVICE_NAME1);
+            account);
+        final var share2 = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL, account);
+        final var shareFile = share(SHARE_ID3, ACCOUNT_ID1, SHARE_NAME3, SHARE_PATH3, true, ShareType.ALL, account);
 
         doReturn(List.of(device)).when(navResourceService).getAllDevices();
         doReturn(List.of(account)).when(navResourceService).getAllAccountsWithCredentials();
@@ -585,9 +585,8 @@ class NetworkNavigationServiceTest {
     void readDirByBookmark() {
         // setup
         final var device = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
-        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
-        final var share = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
-            DEVICE_NAME1);
+        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, device, USERNAME1, PASSWORD1, null);
+        final var share = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED, account);
         final var bookmark1 = bookmarkByAccount(BKM_ID1, USER_ID1, ACCOUNT_ID1, BKM_NAME1, BKM_PATH1, false,
             DEVICE_NAME1);
         final var bookmark2 = bookmarkByShare(BKM_ID2, USER_ID2, SHARE_ID1, BKM_NAME2, BKM_PATH2, false, DEVICE_NAME1);
@@ -635,7 +634,7 @@ class NetworkNavigationServiceTest {
             () -> service.readDeviceDirectoryByBookmark(USER_ID2, BKM_ID3, DIR_PATH));
     }
 
-    private static NavDirectory dir(final List<String> subdirNames, final List<String> filenames){
+    private static NavDirectory dir(final List<String> subdirNames, final List<String> filenames) {
         final var now = System.currentTimeMillis();
         return new NavDirectory(
             subdirNames.stream().map(NavDirectory::new).toList(),
@@ -646,10 +645,10 @@ class NetworkNavigationServiceTest {
     void streamSourceByShortcut() {
         // setup
         final var device = device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null);
-        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, PASSWORD1, null);
+        final var account = accountWithCreds(ACCOUNT_ID1, USER_ID1, device, USERNAME1, PASSWORD1, null);
         final var share1 = share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED,
-            DEVICE_NAME1);
-        final var share2 = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL, DEVICE_NAME1);
+            account);
+        final var share2 = share(SHARE_ID2, ACCOUNT_ID1, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL, account);
         final var bookmark = bookmarkByShare(BKM_ID1, USER_ID2, SHARE_ID1, BKM_NAME1, BKM_PATH1, false, DEVICE_NAME1);
 
         doReturn(List.of(device)).when(navResourceService).getAllDevices();
@@ -705,7 +704,7 @@ class NetworkNavigationServiceTest {
     }
 
     private static DeviceAccountWithCredentials localAccount() {
-        return accountWithCreds(ACCOUNT_ID_LOCAL, null, DEVICE_ID_LOCAL, "", "", null);
+        return accountWithCreds(ACCOUNT_ID_LOCAL, null, localDevice(), "", "", null);
     }
 
     private static NavResourceShare localShare() {
@@ -714,6 +713,6 @@ class NetworkNavigationServiceTest {
 
     private static NavResourceShare localShareWithDevice() {
         return share(SHARE_ID_LOCAL, ACCOUNT_ID_LOCAL, SHARE_NAME_LOCAL, SHARE_PATH_LOCAL, IS_DIR, ShareType.ALL,
-            DEVICE_NAME_LOCAL);
+            localAccount());
     }
 }

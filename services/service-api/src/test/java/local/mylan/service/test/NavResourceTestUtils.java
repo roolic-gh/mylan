@@ -16,6 +16,7 @@
 package local.mylan.service.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -121,11 +122,12 @@ public final class NavResourceTestUtils {
     }
 
     public static DeviceAccountWithCredentials accountWithCreds(final Integer accountId, final Integer userId,
-        final Integer deviceId, final String username, final String password, final String key) {
+        final Device device, final String username, final String password, final String key) {
         final var account = new EncryptedDeviceAccountWithCredentials(ENCRYPTOR, DECRYPTOR, key != null);
         account.setAccountId(accountId);
         account.setUserId(userId);
-        account.setDeviceId(deviceId);
+        account.setDeviceId(device.getDeviceId());
+        account.setDeviceIdentifier(device.getIdentifier());
         account.setUsername(username);
         account.setPassword(ENCRYPTOR.encrypt(password, key));
         return account;
@@ -184,10 +186,11 @@ public final class NavResourceTestUtils {
     }
 
     public static NavResourceShare share(final Long shareId, Integer accountId, final String name, final String path,
-        final boolean isFile, final ShareType shareType, final String deviceIdentifier) {
+        final boolean isFile, final ShareType shareType, final DeviceAccountWithCredentials acc) {
 
         final var share = share(shareId, accountId, name, path, isFile, shareType);
-        share.setDeviceIdentifier(deviceIdentifier);
+        share.setDeviceIdentifier(acc.getDeviceIdentifier());
+        share.setAccountUsername(acc.getUsername());
         return share;
     }
 
@@ -237,10 +240,12 @@ public final class NavResourceTestUtils {
         assertEquals(expected.isFile(), actual.isFile());
         if (editable) {
             assertEquals(expected.getAccountId(), actual.getAccountId());
+            assertEquals(expected.getAccountUsername(), actual.getAccountUsername());
             assertEquals(expected.getPath(), actual.getPath());
             assertEquals(expected.getShareType(), actual.getShareType());
         } else {
             assertNull(actual.getAccountId());
+            assertNull(actual.getAccountUsername());
             assertNull(actual.getPath());
             assertNull(actual.getShareType());
         }
@@ -353,8 +358,7 @@ public final class NavResourceTestUtils {
     }
 
     public static void assertNavDirectory(final NavDirectory template, final NavDirectory actual,
-        final String path,
-        final Map<String, Long> shareIdMap, final Map<String, Long> bookmarkIdMap) {
+        final String path, final Map<String, Long> shareIdMap, final Map<String, Long> bookmarkIdMap) {
 
         assertNotNull(actual);
         assertEquals(path, actual.getPath());
@@ -381,8 +385,11 @@ public final class NavResourceTestUtils {
         assertEquals(itemPath, actual.getPath());
         if (expected instanceof NavFile expFile) {
             final var actFile = assertInstanceOf(NavFile.class, actual);
+            assertTrue(actFile.isFile());
             assertEquals(expFile.getSize(), actFile.getSize());
             assertEquals(expFile.getModified(), actFile.getModified());
+        } else{
+            assertFalse(actual.isFile());
         }
         assertEquals(shareIdMap.get(itemPath), actual.getShareId());
         assertEquals(bookmarkIdMap.get(itemPath), actual.getBookmarkId());

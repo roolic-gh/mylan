@@ -30,6 +30,7 @@ public class NavFile extends NavResource {
         this.size = size;
         this.modified = modified;
         type = FileType.fromFilename(name);
+        setFile(true);
     }
 
     public FileType getType() {

@@ -131,35 +131,43 @@ public final class NetworkNavigationService implements NavigationService {
         });
 
         navResourceService.getAllAccountsWithCredentials().forEach(account -> {
-            setDeviceIdentifier(account);
+            setRefDetails(account);
             accountMap.put(account.getAccountId(), account);
         });
         // valide unlocked accounts
         executor.submit(() -> accountMap.values().forEach(this::validateUpdateAccountState));
 
         navResourceService.getAllSharedResources().forEach(share -> {
-            setDeviceIdentifier(share);
+            setRefDetails(share);
             shareMap.put(share.getShareId(), share);
         });
         navResourceService.getAllBookmarks().forEach(bookmark -> {
-            setDeviceIdentifier(bookmark);
+            setRefDetails(bookmark);
             bookmarkMap.put(bookmark.getBookmarkId(), bookmark);
         });
     }
 
-    private void setDeviceIdentifier(final DeviceAccountWithCredentials account) {
+    private void setRefDetails(final DeviceAccountWithCredentials account) {
         final var device = deviceMap.get(account.getDeviceId());
         account.setDeviceIdentifier(device == null ? "" : device.getIdentifier());
         account.setState(DeviceAccountState.UNKNOWN);
     }
 
-    private void setDeviceIdentifier(final NavResource navResource) {
+    private void setRefDetails(final NavResource navResource) {
         if (navResource.getAccountId() != null) {
+            // share or bookmark by acount
             final var account = accountMap.get(navResource.getAccountId());
-            navResource.setDeviceIdentifier(account == null ? "" : account.getDeviceIdentifier());
+            if (account != null) {
+                navResource.setDeviceIdentifier(account.getDeviceIdentifier());
+                navResource.setAccountUsername(account.getUsername());
+            }
         } else if (navResource.getShareId() != null) {
+            // bookmark by share
             final var share = shareMap.get(navResource.getShareId());
-            navResource.setDeviceIdentifier(share == null ? "" : share.getDeviceIdentifier());
+            if (share != null) {
+                navResource.setDeviceIdentifier(share.getDeviceIdentifier());
+                navResource.setShareName(share.getName());
+            }
         }
     }
 
@@ -284,7 +292,7 @@ public final class NetworkNavigationService implements NavigationService {
         switch (event.operation()) {
             case CREATE, UPDATE -> {
                 final var account = navResourceService.getAccountWithCredentials(accountId);
-                setDeviceIdentifier(account);
+                setRefDetails(account);
                 account.setState(DeviceAccountState.UNKNOWN);
                 validateUpdateAccountState(account);
                 accountMap.put(accountId, account);
@@ -377,6 +385,7 @@ public final class NetworkNavigationService implements NavigationService {
         if (userAccountIds.contains(share.getAccountId())) {
             // available to owner only
             copy.setAccountId(share.getAccountId());
+            copy.setAccountUsername(share.getAccountUsername());
             copy.setPath(share.getPath());
             copy.setShareType(share.getShareType());
         }
@@ -388,7 +397,7 @@ public final class NetworkNavigationService implements NavigationService {
         switch (event.operation()) {
             case CREATE, UPDATE -> {
                 final var share = event.share();
-                setDeviceIdentifier(share);
+                setRefDetails(share);
                 shareMap.put(shareId, share);
             }
             case DELETE -> {
@@ -417,6 +426,7 @@ public final class NetworkNavigationService implements NavigationService {
         copy.setDeviceIdentifier(bookmark.getDeviceIdentifier());
         copy.setFile(bookmark.isFile());
         copy.setAccountId(bookmark.getAccountId());
+        copy.setAccountUsername(bookmark.getAccountUsername());
         copy.setShareId(bookmark.getShareId());
         copy.setPath(bookmark.getPath());
         return copy;
@@ -427,7 +437,7 @@ public final class NetworkNavigationService implements NavigationService {
         switch (event.operation()) {
             case CREATE, UPDATE -> {
                 final var bookmark = event.bookmark();
-                setDeviceIdentifier(bookmark);
+                setRefDetails(bookmark);
                 bookmarkMap.put(bookmarkId, bookmark);
             }
             case DELETE -> bookmarkMap.remove(bookmarkId);

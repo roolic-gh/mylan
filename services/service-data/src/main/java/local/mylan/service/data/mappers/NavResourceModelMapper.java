@@ -62,12 +62,16 @@ public interface NavResourceModelMapper {
     @Mapping(target = "user", ignore = true)
     NavResourceShareEntity toEntity(NavResourceShare model);
 
+    @Mapping(target = "name", source = "displayName")
     @Mapping(target = "bookmarkId", ignore = true)
     @Mapping(target = "deviceIdentifier", ignore = true)
-    @Mapping(target = "name", source = "displayName")
+    @Mapping(target = "accountUsername", ignore = true)
+    @Mapping(target = "shareName", ignore = true)
     NavResourceShare fromEntity(NavResourceShareEntity entity);
 
     @Mapping(target = "name", source = "displayName")
     @Mapping(target = "deviceIdentifier", ignore = true)
+    @Mapping(target = "accountUsername", ignore = true)
+    @Mapping(target = "shareName", ignore = true)
     NavResourceBookmark fromEntity(NavResourceBookmarkEntity entity);
 }

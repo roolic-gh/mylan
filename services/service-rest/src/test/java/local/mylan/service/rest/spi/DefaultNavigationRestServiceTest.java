@@ -167,8 +167,8 @@ class DefaultNavigationRestServiceTest {
     @Test
     void listShares() {
         final var shares = List.of(
-            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED, DEVICE_NAME1),
-            share(SHARE_ID2, null, SHARE_NAME2, null, false, null, DEVICE_NAME2));
+            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED),
+            share(SHARE_ID2, null, SHARE_NAME2, null, false, null));
         doReturn(shares).when(navigationService).listShares(USER_ID1);
         assertShareList(shares, restService.listShares(USER_CTX1), Set.of(ACCOUNT_ID1));
     }
@@ -176,7 +176,7 @@ class DefaultNavigationRestServiceTest {
     @Test
     void listUserShares() {
         final var shares = List.of(
-            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED, DEVICE_NAME1));
+            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED));
         doReturn(shares).when(navigationService).listUserShares(USER_ID1);
         assertShareList(shares, restService.listUserShares(USER_CTX1), Set.of(ACCOUNT_ID1));
     }
