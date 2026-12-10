@@ -98,8 +98,18 @@ public class DefaultNavigationRestService implements NavigationRestService {
     }
 
     @Override
+    public NavResourceShare getUserShare(final Long shareId, final UserContext userCtx) {
+        return navigationService.getUserShare(userIdFrom(userCtx), shareId);
+    }
+
+    @Override
     public List<NavResourceBookmark> listUserBookmarks(final UserContext userCtx) {
         return navigationService.listUserBookmarks(userIdFrom(userCtx));
+    }
+
+    @Override
+    public NavResourceBookmark getUserBookmark(final Long bookmarkId, final UserContext userCtx) {
+        return navigationService.getUserBookmark(userIdFrom(userCtx), bookmarkId);
     }
 
     @Override

@@ -40,13 +40,15 @@ public interface NavigationRestService {
     DeviceAccount validateAccount(@RequestBody DeviceAccount account, UserContext userCtx);
 
     @RequestMapping(method = "POST", path = "/nav/account/{id}/unlock")
-    DeviceAccount unlockAccount(@PathParameter("id") Integer accountId, @RequestBody UnlockRequest account, UserContext userCtx);
+    DeviceAccount unlockAccount(@PathParameter("id") Integer accountId, @RequestBody UnlockRequest account,
+        UserContext userCtx);
 
     @RequestMapping(method = "POST", path = "/nav/account/{id}/lock")
     DeviceAccount lockAccount(@PathParameter("id") Integer accountId, UserContext userCtx);
 
     @RequestMapping(method = "GET", path = "/nav/account/{id}/dir{path:.*}")
-    NavDirectory readDirByAccount(@PathParameter("id") Integer accountId, @PathParameter("path") String path, UserContext userCtx);
+    NavDirectory readDirByAccount(@PathParameter("id") Integer accountId, @PathParameter("path") String path,
+        UserContext userCtx);
 
     @RequestMapping(method = "GET", path = "/nav/account/{id}/shortcut{path:.*}")
     ShortcutResponse shortcutByAccount(@PathParameter("id") Integer accountId, @PathParameter("path") String path);
@@ -57,8 +59,12 @@ public interface NavigationRestService {
     @RequestMapping(method = "GET", path = "/nav/shares")
     List<NavResourceShare> listUserShares(UserContext userCtx);
 
+    @RequestMapping(method = "GET", path = "/nav/share/{id}")
+    NavResourceShare getUserShare(@PathParameter("id") Long shareId, UserContext userCtx);
+
     @RequestMapping(method = "GET", path = "/nav/share/{id}/dir{path:.*}")
-    NavDirectory readDirByShare(@PathParameter("id") Long shareId, @PathParameter("path") String path, UserContext userCtx);
+    NavDirectory readDirByShare(@PathParameter("id") Long shareId, @PathParameter("path") String path,
+        UserContext userCtx);
 
     @RequestMapping(method = "GET", path = "/nav/share/{id}/shortcut{path:.*}")
     ShortcutResponse shortcutByShare(@PathParameter("id") Long shareId, @PathParameter("path") String path);
@@ -66,8 +72,12 @@ public interface NavigationRestService {
     @RequestMapping(method = "GET", path = "/nav/bookmarks")
     List<NavResourceBookmark> listUserBookmarks(UserContext userCtx);
 
+    @RequestMapping(method = "GET", path = "/nav/bookmark/{id}")
+    NavResourceBookmark getUserBookmark(@PathParameter("id") Long bookmarkId, UserContext userCtx);
+
     @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/dir{path:.*}")
-    NavDirectory readDirByBookmark(@PathParameter("id") Long bookmarkId, @PathParameter("path") String path, UserContext userCtx);
+    NavDirectory readDirByBookmark(@PathParameter("id") Long bookmarkId, @PathParameter("path") String path,
+        UserContext userCtx);
 
     @RequestMapping(method = "GET", path = "/nav/bookmark/{id}/shortcut{path:.*}")
     ShortcutResponse shortcutByBookmark(@PathParameter("id") Long bookmarkId, @PathParameter("path") String path);

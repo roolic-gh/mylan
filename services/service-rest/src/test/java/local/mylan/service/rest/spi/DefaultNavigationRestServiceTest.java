@@ -25,9 +25,7 @@ import static local.mylan.service.api.model.DeviceState.OFFLINE;
 import static local.mylan.service.api.model.DeviceState.ONLINE;
 import static local.mylan.service.test.NavResourceTestUtils.assertAccount;
 import static local.mylan.service.test.NavResourceTestUtils.assertAccountList;
-import static local.mylan.service.test.NavResourceTestUtils.assertBookmarkList;
 import static local.mylan.service.test.NavResourceTestUtils.assertDeviceList;
-import static local.mylan.service.test.NavResourceTestUtils.assertShareList;
 import static local.mylan.service.test.NavResourceTestUtils.bookmarkByShare;
 import static local.mylan.service.test.NavResourceTestUtils.device;
 import static local.mylan.service.test.NavResourceTestUtils.deviceAccount;
@@ -39,13 +37,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doReturn;
 
 import java.util.List;
-import java.util.Set;
 import local.mylan.service.api.NavigationService;
 import local.mylan.service.api.exceptions.UnauthenticatedException;
 import local.mylan.service.api.exceptions.UnauthorizedException;
 import local.mylan.service.api.model.Device;
 import local.mylan.service.api.model.DeviceAccount;
 import local.mylan.service.api.model.NavDirectory;
+import local.mylan.service.api.model.NavResourceBookmark;
+import local.mylan.service.api.model.NavResourceShare;
 import local.mylan.service.api.model.ShareType;
 import local.mylan.service.rest.api.NavigationRestService;
 import local.mylan.service.rest.api.ShortcutResponse;
@@ -80,7 +79,7 @@ class DefaultNavigationRestServiceTest {
 
     private static final Integer USER_ID1 = 1001;
     private static final Integer USER_ID2 = 1002;
-    private static final UserContext USER_CTX1 = new SimpleUserContext(USER_ID1,false);
+    private static final UserContext USER_CTX1 = new SimpleUserContext(USER_ID1, false);
     private static final UserContext USER_CTX2 = new SimpleUserContext(USER_ID2, false);
     private static final UserContext GUEST_CTX = new SimpleUserContext(null, false);
 
@@ -94,10 +93,16 @@ class DefaultNavigationRestServiceTest {
     private static final String SHARE_NAME2 = "share-2";
     private static final String SHARE_PATH1 = "/share/path/1";
     private static final String SHARE_PATH2 = "/share/path/2";
+    private static final NavResourceShare SHARE1 =
+        share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED);
+    private static final NavResourceShare SHARE2 =
+        share(SHARE_ID2, ACCOUNT_ID2, SHARE_NAME2, SHARE_PATH2, false, ShareType.ALL);
 
     private static final Long BKM_ID = 4001L;
     private static final String BKM_NAME = "bookmark-1";
     private static final String BKM_PATH = "/bookmark/path/1";
+    private static final NavResourceBookmark BOOKMARK =
+        bookmarkByShare(BKM_ID, USER_ID1, SHARE_ID1, BKM_NAME, BKM_PATH, true);
 
     private static final String RES_PATH = "path/to/resources";
     private static final String SHORTCUT = "shortcut";
@@ -161,32 +166,40 @@ class DefaultNavigationRestServiceTest {
     void lockAccount() {
         final var account = deviceAccount(ACCOUNT_ID1, USER_ID1, DEVICE_ID1, USERNAME1, VALID, UNLOCKED);
         doReturn(account).when(navigationService).lockAccount(USER_ID1, ACCOUNT_ID1);
-        assertEquals(account, restService.lockAccount(ACCOUNT_ID1, USER_CTX1));
+        assertSame(account, restService.lockAccount(ACCOUNT_ID1, USER_CTX1));
     }
 
     @Test
     void listShares() {
-        final var shares = List.of(
-            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED),
-            share(SHARE_ID2, null, SHARE_NAME2, null, false, null));
+        final var shares = List.of(SHARE1, SHARE2);
         doReturn(shares).when(navigationService).listShares(USER_ID1);
-        assertShareList(shares, restService.listShares(USER_CTX1), Set.of(ACCOUNT_ID1));
+        assertSame(shares, restService.listShares(USER_CTX1));
     }
 
     @Test
     void listUserShares() {
-        final var shares = List.of(
-            share(SHARE_ID1, ACCOUNT_ID1, SHARE_NAME1, SHARE_PATH1, false, ShareType.REGISTERED));
+        final var shares = List.of(SHARE1);
         doReturn(shares).when(navigationService).listUserShares(USER_ID1);
-        assertShareList(shares, restService.listUserShares(USER_CTX1), Set.of(ACCOUNT_ID1));
+        assertSame(shares, restService.listUserShares(USER_CTX1));
+    }
+
+    @Test
+    void getUserShare() {
+        doReturn(SHARE1).when(navigationService).getUserShare(USER_ID1, SHARE_ID1);
+        assertSame(SHARE1, restService.getUserShare(SHARE_ID1, USER_CTX1));
     }
 
     @Test
     void listUserBookmarks() {
-        final var bookmarks = List.of(
-            bookmarkByShare(BKM_ID, USER_ID1, SHARE_ID1, BKM_NAME, BKM_PATH, true));
+        final var bookmarks = List.of(BOOKMARK);
         doReturn(bookmarks).when(navigationService).listUserBookmarks(USER_ID1);
-        assertBookmarkList(bookmarks, restService.listUserBookmarks(USER_CTX1));
+        assertSame(bookmarks, restService.listUserBookmarks(USER_CTX1));
+    }
+
+    @Test
+    void getUserBookmark() {
+        doReturn(BOOKMARK).when(navigationService).getUserBookmark(USER_ID1, BKM_ID);
+        assertSame(BOOKMARK, restService.getUserBookmark(BKM_ID, USER_CTX1));
     }
 
     @Test
@@ -204,29 +217,31 @@ class DefaultNavigationRestServiceTest {
     }
 
     @Test
-    void eadDirByBookmark(){
+    void readDirByBookmark() {
         final var navDir = new NavDirectory("test-dir3");
         doReturn(navDir).when(navigationService).readDeviceDirectoryByBookmark(USER_ID1, BKM_ID, RES_PATH);
         assertSame(navDir, restService.readDirByBookmark(BKM_ID, RES_PATH, USER_CTX1));
     }
 
     @Test
-    void shortcutByAccount(){
+    void shortcutByAccount() {
         doReturn(SHORTCUT).when(navigationService).createShortcutByAccount(ACCOUNT_ID1, RES_PATH);
         assertShortcutResponse(restService.shortcutByAccount(ACCOUNT_ID1, RES_PATH));
     }
+
     @Test
-    void shortcutByShare(){
+    void shortcutByShare() {
         doReturn(SHORTCUT).when(navigationService).createShortcutByShare(SHARE_ID1, RES_PATH);
         assertShortcutResponse(restService.shortcutByShare(SHARE_ID1, RES_PATH));
     }
+
     @Test
-    void shortcutByBookmark(){
+    void shortcutByBookmark() {
         doReturn(SHORTCUT).when(navigationService).createShortcutByBookmark(BKM_ID, RES_PATH);
         assertShortcutResponse(restService.shortcutByBookmark(BKM_ID, RES_PATH));
     }
 
-    private static void assertShortcutResponse(final ShortcutResponse response){
+    private static void assertShortcutResponse(final ShortcutResponse response) {
         assertNotNull(response);
         assertEquals(SHORTCUT, response.getShortcut());
     }

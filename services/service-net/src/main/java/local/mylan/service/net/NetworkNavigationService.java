@@ -348,6 +348,13 @@ public final class NetworkNavigationService implements NavigationService {
     }
 
     @Override
+    public NavResourceShare getUserShare(final Integer userId, final Long shareId) {
+        final var share = validShare(shareId);
+        final var account = validAccount(share.getAccountId(), userId);
+        return copyShare(share, Set.of(account.getAccountId()));
+    }
+
+    @Override
     public List<NavResourceShare> listShares(final Integer userId) {
         final var userAccountIds = userAccountIds(userId);
         if (userId == null) {
@@ -409,6 +416,11 @@ public final class NetworkNavigationService implements NavigationService {
 
     private void onShareRemoved(final Long shareId) {
         bookmarkMap.entrySet().removeIf(entry -> Objects.equals(entry.getValue().getShareId(), shareId));
+    }
+
+    @Override
+    public NavResourceBookmark getUserBookmark(final Integer userId, final Long bookmarkId) {
+        return copyBookmark(validBookmark(bookmarkId, userId));
     }
 
     @Override

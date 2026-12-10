@@ -399,6 +399,10 @@ class NetworkNavigationServiceTest {
         service = new NetworkNavigationService(navResourceService, notificationService, List.of(accessor), CONF);
 
         // validate initial
+        assertShare(share1, service.getUserShare(USER_ID1, SHARE_ID1), true);
+        assertShare(share2, service.getUserShare(USER_ID2, SHARE_ID2), true);
+        assertThrows(UnauthorizedException.class, () -> service.getUserShare(USER_ID1, SHARE_ID2));
+
         assertShareList(List.of(localShare), service.listShares(USER_ID_GUEST), Set.of());
         assertShareList(List.of(localShare, share1, share3), service.listShares(USER_ID1), userAccs1);
         assertShareList(List.of(localShare, share1, share2, share3), service.listShares(USER_ID2), userAccs2);
@@ -478,6 +482,8 @@ class NetworkNavigationServiceTest {
 
         // test
         service = new NetworkNavigationService(navResourceService, notificationService, List.of(accessor), CONF);
+        assertBookmark(bookmark1, service.getUserBookmark(USER_ID1, BKM_ID1));
+        assertThrows(IllegalArgumentException.class, ()-> service.getUserBookmark(USER_ID2, BKM_ID1));
         assertBookmarkList(List.of(bookmark0, bookmark1, bookmark2, bookmark3), service.listUserBookmarks(USER_ID1));
 
         // bookmark events: #1 updated, #3 removed, #4 added

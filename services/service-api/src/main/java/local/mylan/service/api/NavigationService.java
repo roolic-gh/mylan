@@ -35,9 +35,13 @@ public interface NavigationService extends StreamSourceProvider {
 
     DeviceAccount validateAccount(DeviceAccount account);
 
+    NavResourceShare getUserShare(Integer userId, Long shareId);
+
     List<NavResourceShare> listShares(Integer userId);
 
     List<NavResourceShare> listUserShares(Integer userId);
+
+    NavResourceBookmark getUserBookmark(Integer userId, Long bookmarkId);
 
     List<NavResourceBookmark> listUserBookmarks(Integer userId);
 
