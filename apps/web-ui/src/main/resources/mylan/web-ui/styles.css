@@ -13,6 +13,7 @@ tr.inactive {
 td .material-icons,
 td a .material-icons,
 .breadcrumbs-container a .material-icons,
+.breadcrumbs-container span .material-icons,
 #nav-dir-actions .material-icons {
     vertical-align: middle;
     margin-right: 5px;
@@ -54,7 +55,8 @@ td a,
     background-color: teal;
 }
 
-.breadcrumbs-container a {
+.breadcrumbs-container a,
+.breadcrumbs-container span {
     color: black;
     font-size: 18px;
     margin-right: 10px;

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -358,26 +359,29 @@ public final class NavResourceTestUtils {
     }
 
     public static void assertNavDirectory(final NavDirectory template, final NavDirectory actual,
-        final String path, final Map<String, Long> shareIdMap, final Map<String, Long> bookmarkIdMap) {
+        final String path, final PathRefMapping refMapping) {
 
         assertNotNull(actual);
         assertEquals(path, actual.getPath());
+        refMapping.assertShareId(actual.getShareId(), path);
+        refMapping.assertBookmarkId(actual.getBookmarkId(), path);
         if (template.getSubDirs() != null) {
             assertList(template.getSubDirs(), actual.getSubDirs(), NavDirectory::getName,
-                (exp, act) -> assertNavDirElement(exp, act, path + '/', shareIdMap, bookmarkIdMap));
+                (exp, act) -> assertNavDirElement(exp, act, path + '/', refMapping));
         } else {
             assertTrue(actual.getSubDirs() == null || actual.getSubDirs().isEmpty());
         }
         if (template.getFiles() != null) {
             assertList(template.getFiles(), actual.getFiles(), NavFile::getName,
-                (exp, act) -> assertNavDirElement(exp, act, path + '/', shareIdMap, bookmarkIdMap));
+                (exp, act) -> assertNavDirElement(exp, act, path + '/', refMapping));
         } else {
             assertTrue(actual.getFiles() == null || actual.getFiles().isEmpty());
         }
+        refMapping.assertAllMapping();
     }
 
     private static void assertNavDirElement(final NavResource expected, final NavResource actual,
-        final String pathPrefix, final Map<String, Long> shareIdMap, final Map<String, Long> bookmarkIdMap) {
+        final String pathPrefix, final PathRefMapping refMapping) {
 
         assertNotNull(actual);
         final var itemPath = pathPrefix + expected.getName();
@@ -388,11 +392,73 @@ public final class NavResourceTestUtils {
             assertTrue(actFile.isFile());
             assertEquals(expFile.getSize(), actFile.getSize());
             assertEquals(expFile.getModified(), actFile.getModified());
-        } else{
+        } else {
             assertFalse(actual.isFile());
         }
-        assertEquals(shareIdMap.get(itemPath), actual.getShareId());
-        assertEquals(bookmarkIdMap.get(itemPath), actual.getBookmarkId());
+        refMapping.assertShareId(actual.getShareId(), itemPath);
+        refMapping.assertBookmarkId(actual.getBookmarkId(), itemPath);
+    }
+
+    public static PathRefMapping emptyPathRefMapping() {
+        return new PathRefMapping(Map.of(), Map.of());
+    }
+
+    public static PathRefMapping pathRefMapping(final List<NavResourceShare> shares,
+        final List<NavResourceBookmark> bookmarks) {
+        return pathRefMapping(shares, bookmarks, "");
+    }
+
+    public static PathRefMapping pathRefMapping(final List<NavResourceShare> shares,
+        final List<NavResourceBookmark> bookmarks, final String prefix) {
+
+        final var cut = prefix == null ? 0 : prefix.length();
+        final Function<NavResource, String> pathExtractor =
+            cut > 0 ? (NavResource res) -> {
+                final var p = res.getPath();
+                return p.startsWith(prefix) ? p.substring(cut) : p;
+            } : NavResource::getPath;
+        final var sharePathMap = shares.stream()
+            .collect(Collectors.toMap(pathExtractor, NavResourceShare::getShareId));
+        final var bookmarkPathMap = bookmarks.stream()
+            .collect(Collectors.toMap(pathExtractor, NavResourceBookmark::getBookmarkId));
+        return new PathRefMapping(sharePathMap, bookmarkPathMap);
+    }
+
+    public static class PathRefMapping {
+        private final Map<String, Long> sharePathMap;
+        private final Map<String, Long> bookmarkPathMap;
+        private final Set<String> mappedSharePaths = new HashSet<>();
+        private final Set<String> mappedBookmarkPaths = new HashSet<>();
+
+        public PathRefMapping(final Map<String, Long> sharePathMap, final Map<String, Long> bookmarkPathMap) {
+            this.sharePathMap = sharePathMap;
+            this.bookmarkPathMap = bookmarkPathMap;
+        }
+
+        void assertShareId(final Long shareId, final String path) {
+            final var expected = sharePathMap.get(path);
+            if (expected != null) {
+                assertEquals(expected, shareId);
+                mappedSharePaths.add(path);
+            } else {
+                assertNull(shareId);
+            }
+        }
+
+        void assertBookmarkId(final Long bookmarkId, final String path) {
+            final var expected = bookmarkPathMap.get(path);
+            if (expected != null) {
+                assertEquals(expected, bookmarkId, "invalid bookmark for path: " + path);
+                mappedBookmarkPaths.add(path);
+            } else {
+                assertNull(bookmarkId);
+            }
+        }
+
+        void assertAllMapping() {
+            assertEquals(sharePathMap.keySet(), mappedSharePaths);
+            assertEquals(bookmarkPathMap.keySet(), mappedBookmarkPaths);
+        }
     }
 
     // utility

@@ -108,6 +108,20 @@ export class Client {
         this.request("GET", "/nav/shares/all", callback)
     }
 
+    getShare(shareId, callback) {
+        this.request("GET", "/nav/share/" + shareId, callback);
+    }
+
+    createOrUpdateShare(share, callback) {
+        const path = "/nav/res/share" + (share.shareId ? "/" + share.shareId : "");
+        const method = share.shareId ? "PATCH" : "POST";
+        this.request(method, path, callback, share);
+    }
+
+    deleteShare(shareId, callback) {
+        this.request("DELETE", "/nav/res/share/" + shareId, callback);
+    }
+
     readDirByShare(shareId, path, callback) {
         this.request("GET", "/nav/share/" + shareId + "/dir" + subPath(path), callback);
     }

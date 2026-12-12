@@ -269,14 +269,52 @@
         </div>
     </div>
 
+    <div id="share-modal" class="modal">
+        <div class="modal-content">
+            <h4 id="share-modal-header">Share Resource</h4>
+            <div class="row">
+                <div class="input-field col s12">
+                    <input id="share-name-input" type="text" class="validate" />
+                    <label for="share-name-input">Name</label>
+                </div>
+                <div class="input-field col s12">
+                    <i class="material-icons prefix">account_box</i>
+                    <input id="share-account-input" type="text" disabled class="validate" />
+                    <label for="share-account-input">Account</label>
+                </div>
+                <div class="input-field col s12">
+                    <i class="material-icons prefix">navigate_next</i>
+                    <input id="share-path-input" type="text" disabled class="validate" />
+                    <label for="share-path-input">Path</label>
+                </div>
+                <div class="input-field col s12">
+                    <select id="share-type-input">
+                        <option value="ALL">All</option>
+                        <option value="REGISTERED">Registered</option>
+                        <option value="NONE">Self only</option>
+                    </select>
+                    <label for="share-type-input">User scope</label>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <a href="#" class="btn" id="share-modal-action-btn" onclick="app.updateShare()">Share</a>
+            <a href="#" class="modal-close btn-flat">Close</a>
+            <input id="share-id-input" type="hidden" />
+            <input id="share-account-id-input" type="hidden" />
+            <input id="share-file-id-input" type="hidden" />
+            <input id="share-is-file-input" type="hidden" />
+        </div>
+    </div>
+
     <template id="resources-shares-template">
         <h2>Shared Resources</h2>
         <table class="highlight">
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Account @ Device</th>
-                    <th>Share Name</th>
+                    <th>Name</th>
+                    <th>Account</th>
                     <th>Path</th>
                     <th>Scope</th>
                     <th>&nbsp</th>
@@ -342,6 +380,7 @@
                 <option value="size">By size</option>
                 <option value="modified">By update time</option>
             </select>
+            <label for="dir-sortby-selector">Sort</label>
             <a id="dir-sort-dir-link" href="#" onclick="app.refreshDir(null, true)"></a>
         </div>
         <h3>Files & Folders</h3>

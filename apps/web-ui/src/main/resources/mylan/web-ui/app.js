@@ -101,8 +101,8 @@ export class App {
     }
 
     refresh() {
-        const isGuest = !this.user || !this.user.userId;
-        const isAdmin = this.user && this.user.admin;
+        const isGuest = !this.user || this.user.isGuest;
+        const isAdmin = this.user && this.user.isAdmin;
         const navId = getNav();
         if (isAdmin && "users" === navId) {
             this.listUsers();
@@ -113,6 +113,7 @@ export class App {
         } else if (navId.startsWith("browse-")) {
             const subs = navId.substring(7).split("/");
             const path = "/" + (subs.length > 2 ? subs.slice(2).join("/") : "");
+            console.log("is Guest" + isGuest);
             if (!isGuest && subs[0] === "account") {
                 this.browseAccount(subs[1], path);
             } else if (subs[0] === "share") {
@@ -211,40 +212,40 @@ export class App {
     browseAccount(accountId, path) {
         this.client.readDirByAccount(accountId, path ? path : "", (response) => {
             setNav("browse-account/" + accountId + (path ? path : "/"));
-            this.ui.drawDir(response, this);
+            this.ui.drawDir(response, new NavHelper(this, response));
+        });
+    }
+
+    editShare(share, fileId) {
+        this.ui.shareModal(share, fileId);
+    }
+
+    updateShare() {
+        const share = this.ui.shareFromModal();
+        this.client.createOrUpdateShare(share, (response) => {
+            this.ui.closeModal();
+            report(share.shareId ? "Share udated" : "Resource shared");
+            this.refresh();
+        });
+    }
+
+    deleteShare(shareId, fileId) {
+        // TODO confirm dialog
+        this.client.deleteShare(shareId, () => {
+            report("Share deleted.");
+            this.refresh();
         });
     }
 
     browseShare(shareId, path) {
         this.client.readDirByShare(shareId, path ? path : "", (response) => {
             setNav("browse-share/" + shareId + (path ? path : "/"));
-            this.ui.drawDir(response, this);
+            this.ui.drawDir(response, new NavHelper(this, response));
         });
     }
 
-    executeByAccount(action, path, accountId) {
-        console.log("execute action=" + action + " path=" + path + " accountId=" + accountId);
-        if (action === "download") {
-            this.client.shortcutByAccount(accountId, path, (response) => this.download(response.shortcut));
-        }
-    }
-
-    executeByShare(action, path, shareId) {
-        console.log("execute action=" + action + " path=" + path + " shareId=" + shareId);
-        if (action === "download") {
-            this.client.shortcutByShare(shareId, path, (response) => this.download(response.shortcut));
-        }
-    }
-
-    executeByBookmark(action, path, bookmarkId) {
-        console.log("execute action=" + action + " path=" + path + " bookmarkId=" + bookmarkId);
-        if (action === "download") {
-            this.client.shortcutByBookmark(bookmarkId, path, (response) => this.download(response.shortcut));
-        }
-    }
-
     refreshDir(sortBy, toggleSortDirection) {
-        this.ui.reDrawDir(sortBy, toggleSortDirection, this);
+        this.ui.reDrawDir(sortBy, toggleSortDirection);
     }
 
     listUsers() {
@@ -288,6 +289,85 @@ export class App {
             report("User @" + user.username + " deleted.");
             this.ui.deleteUserListItem(user.userId);
         });
+    }
+}
+
+class NavHelper {
+    app = null;
+    topType = null;
+    account = null;
+    topRes = null;
+    browseFunc = null;
+    shortcutFunc = null;
+    browseAccountAction = null;
+    browseShareAction = null;
+
+    constructor(app, dir) {
+        this.app = app;
+        if (dir.account) {
+            this.topType = "account";
+            this.account = dir.account;
+            const accountId = this.account.accountId;
+            this.browseFunc = (path) => app.browseAccount(accountId, path);
+            this.shortcutFunc = (path, callback) => app.client.shortcutByAccount(accountId, path, callback);
+        } else {
+            this.topRes = dir.topResource;
+            console.log(this.topRes);
+            if (this.topRes.accountId) {
+                this.browseAccountAction = () => app.browseAccount(this.topRes.accountId);
+            }
+            if (this.topRes && this.topRes.shareId && !this.topRes.bookmarkId) {
+                this.topType = "share";
+                const shareId = this.topRes.shareId;
+                this.browseFunc = (path) => app.browseShare(shareId, path);
+                this.shortcutFunc = (path, callback) => app.client.shortcutByShare(shareId, path, callback);
+
+            } else if (topRes.bookmarkId) {
+                this.topType = "bookmark";
+                const bookmarkId = topRes.bookmarkId;
+                this.browseFunc = (path) => app.browseBookmark(bookmarkId, path);
+                this.shortcutFunc = (path, callback) => app.client.shortcutByBookmark(bookmarkId, path, callback);
+                if (this.topRes.shareId) {
+                    this.browseShareAction = () => app.browseShare(this.topRes.shareId);
+                }
+            }
+        }
+    }
+
+    download(path) {
+        this.shortcutFunc(path, (response) => this.app.download(response.shortcut));
+    }
+
+    goto(path) {
+        this.browseFunc(path);
+    }
+
+    topResource() {
+        return this.account ? this.account : this.topRes;
+    }
+
+    defaultBackToListAction() {
+        return this.account ? () => this.app.listResources("resources-accounts") : () => this.app.dashboard();
+    }
+
+    editShare(file) {
+        if (file.shareId) {
+            this.app.client.getShare(file.shareId, (response) => this.app.editShare(response, file.fileId));
+        } else {
+            this.app.editShare({
+                name: file.name,
+                path: file.path,
+                file: file.file,
+                shareType: "ALL",
+                accountId: this.account.accountId,
+                accountUsername: this.account.username,
+                deviceIdentifier: this.account.deviceIdentifier
+            }, file.fileId);
+        }
+    }
+
+    stopShare(file) {
+        this.app.deleteShare(file.shareId, file.fileId);
     }
 }
 

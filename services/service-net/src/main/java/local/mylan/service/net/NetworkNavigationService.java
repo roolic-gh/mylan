@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import local.mylan.common.api.Registration;
@@ -463,25 +464,35 @@ public final class NetworkNavigationService implements NavigationService {
         final var account = ensureUnlocked(validAccount(accountId, userId));
         final var dir = readDirectory(getPointer(account, path));
         dir.setAccount(copyAccount(account));
-        setDirPaths(dir, path);
+        setDirPathsAndRefs(dir, path, sharePathMap(accountId, path, null), bookmarkPathMap(accountId, path, null));
         return dir;
     }
 
     @Override
     public NavDirectory readDeviceDirectoryByShare(final Integer userId, final Long shareId, final String path) {
         final var share = ensureIsDir(validShare(shareId));
+        final var account = validAccount(share.getAccountId());
         final var dir = readDirectory(getPointer(share, userId, path));
-        dir.setTopResource(copyShare(share, Set.of()));
-        setDirPaths(dir, path);
+        dir.setTopResource(copyShare(share,
+            Objects.equals(account.getUserId(), userId) ? Set.of(account.getAccountId()) : Set.of()
+        ));
+        setDirPathsAndRefs(dir, path, Map.of(), bookmarkPathMap(shareId, userId, path, null));
         return dir;
     }
 
     @Override
     public NavDirectory readDeviceDirectoryByBookmark(final Integer userId, final Long bookmarkId, final String path) {
         final var bookmark = ensureIsDir(validBookmark(bookmarkId, userId));
+        final var accountId = bookmark.getAccountId();
+        final var byAccount = accountId != null;
+        final var shareId = bookmark.getShareId();
+        final var pathPrefix = bookmark.getPath();
         final var dir = readDirectory(getPointer(bookmark, userId, path));
         dir.setTopResource(copyBookmark(bookmark));
-        setDirPaths(dir, path);
+        setDirPathsAndRefs(dir, path,
+            byAccount ? sharePathMap(accountId, path, bookmark.getPath()) : Map.of(),
+            byAccount ? bookmarkPathMap(accountId, path, pathPrefix)
+                : bookmarkPathMap(shareId, userId, path, pathPrefix));
         return dir;
     }
 
@@ -653,6 +664,12 @@ public final class NetworkNavigationService implements NavigationService {
         return bookmark;
     }
 
+    private static String rootedPath(final String path) {
+        final var vp = validPath(path);
+        return vp.isEmpty() || vp.startsWith("/") ? vp : '/' + vp;
+
+    }
+
     private static String joinPaths(final String parent, final String child) {
         final var parentPath = validPath(parent);
         final var childPath = validPath(child);
@@ -670,15 +687,66 @@ public final class NetworkNavigationService implements NavigationService {
         return path == null || path.isEmpty() || "/".equals(path) ? "" : path;
     }
 
-    private static void setDirPaths(final NavDirectory dir, final String path) {
-        dir.setPath(path);
-        final var pathPrefix = validPath(path) + '/';
+    private Map<String, Long> sharePathMap(final Integer accountId, final String path, final String prefix) {
+        final var filtered = shareMap.values().stream()
+            .filter(share -> Objects.equals(share.getAccountId(), accountId)).toList();
+        return resourcePathToIdMap(filtered, path, prefix, NavResource::getShareId);
+    }
+
+    private Map<String, Long> bookmarkPathMap(final Integer accountId, final String path, final String prefix) {
+        final var filtered = bookmarkMap.values().stream()
+            .filter(bkm -> Objects.equals(bkm.getAccountId(), accountId)).toList();
+        return resourcePathToIdMap(filtered, path, prefix, NavResource::getBookmarkId);
+    }
+
+    private Map<String, Long> bookmarkPathMap(final Long shareId, final Integer userId, final String path,
+        final String prefix) {
+
+        if (userId == null) {
+            return Map.of();
+        }
+        final var filtered = bookmarkMap.values().stream()
+            .filter(bkm -> Objects.equals(bkm.getShareId(), shareId) && Objects.equals(bkm.getUserId(), userId))
+            .toList();
+        return resourcePathToIdMap(filtered, path, prefix, NavResource::getBookmarkId);
+    }
+
+    private static <T extends NavResource> Map<String, Long> resourcePathToIdMap(final Collection<T> resources,
+        final String path, final String prefix, final Function<T, Long> idExtractor) {
+
+        if (resources.isEmpty()) {
+            return Map.of();
+        }
+        final var searchPath = rootedPath(joinPaths(prefix, path));
+        final var cut = prefix == null ? 0 : rootedPath(prefix).length();
+        return resources.stream()
+            .filter(res -> searchPath.isEmpty() || res.getPath().startsWith(searchPath))
+            .collect(toMap(res -> {
+                final var p = res.getPath();
+                return cut > 0 ? p.substring(cut) : p;
+            }, idExtractor));
+    }
+
+    private static void setDirPathsAndRefs(final NavDirectory dir, final String path, final Map<String, Long> shareMap,
+        final Map<String, Long> bookmarkMap) {
+
+        final var dirPath = rootedPath(path);
+        setPathAndRefs(dir, dirPath, shareMap, bookmarkMap);
+        final var pathPrefix = dirPath + '/';
         if (dir.getSubDirs() != null) {
-            dir.getSubDirs().forEach(navDir -> navDir.setPath(pathPrefix + navDir.getName()));
+            dir.getSubDirs().forEach(sd -> setPathAndRefs(sd, pathPrefix + sd.getName(), shareMap, bookmarkMap));
         }
         if (dir.getFiles() != null) {
-            dir.getFiles().forEach(file -> file.setPath(pathPrefix + file.getName()));
+            dir.getFiles().forEach(file -> setPathAndRefs(file, pathPrefix + file.getName(), shareMap, bookmarkMap));
         }
+    }
+
+    private static void setPathAndRefs(final NavResource res, final String path, final Map<String, Long> shareMap,
+        final Map<String, Long> bookmarkMap) {
+
+        res.setPath(path);
+        res.setShareId(shareMap.get(path));
+        res.setBookmarkId(bookmarkMap.get(path));
     }
 
     private record NavKey(Integer accountId, String path) {

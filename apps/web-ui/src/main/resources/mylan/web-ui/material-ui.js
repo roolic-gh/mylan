@@ -22,6 +22,7 @@ export class MaterialUi {
     curModal = null;
     devices = null;
     navDir = null;
+    navHelper = null;
     sortBy = "name";
     sortAsc = true;
     browseRefAction = null;
@@ -185,18 +186,40 @@ export class MaterialUi {
     }
 
     drawResourceShareList(shares, app) {
+        shares.sort(sorter(null, true));
         this.browseRefAction = () => app.listResources("resources-shares");
-        const devicesTable = buildTableFromTemplate("resources-shares-template", shares,
-            (share) => "rsrc-share-tr-" + share.shareId,
-            (share) => [
-                share.shareId, extName(share.account),
-                share.name, share.path, share.type,
-                [
-                    button("Browse", () => app.browseShare(share)),
-                    button("Edit", () => app.editShare(share)),
-                    button("Delete", () => app.deleteShare(share))]
-            ]);
-        byId("resources-shares").replaceChildren(devicesTable);
+        setContent(
+            tableContentFromTemplate("resources-shares-template", shares, (share) => resourceShareListRow(share, app)),
+            "resources-shares"
+        );
+    }
+
+    shareModal(share, fileId) {
+        byId("share-id-input").value = share.shareId ? share.shareId : "";
+        byId("share-file-id-input").value = fileId ? fileId : "";
+        byId("share-name-input").value = share.name;
+        byId("share-path-input").value = share.path;
+        const shareTypeSelector = byId("share-type-input");
+        shareTypeSelector.value = share.shareType;
+        M.FormSelect.init(shareTypeSelector, {});
+        byId("share-account-input").value = share.accountUsername + " @ " + share.deviceIdentifier;
+        byId("share-account-id-input").value = share.accountId;
+        byId("share-is-file-input").value = share.file ? "true" : "";
+        byId("share-modal-header").innerHTML = share.shareId ? "Edit Share" : "Share resource";
+        byId("share-modal-action-btn").text = share.shareId ? "Update" : "Create Share";
+        this.openModal("share-modal");
+    }
+
+    shareFromModal() {
+        return {
+            shareId: byId("share-id-input").value,
+            fileId: byId("share-file-id-input").value,
+            name: byId("share-name-input").value,
+            path: byId("share-path-input").value,
+            shareType: byId("share-type-input").value,
+            accountId: byId("share-account-id-input").value,
+            file: byId("share-is-file-input").value === "true"
+        };
     }
 
     drawUserList(users, app) {
@@ -241,45 +264,20 @@ export class MaterialUi {
     }
 
     drawAllShares(shares, app) {
+        shares.sort(sorter(null, true));
         setContent(
             tableContentFromTemplate("all-shares-template", shares, (share) => shareListRow(share, app, true)),
             "all-shares"
         );
     }
 
-    drawDir(dir, app) {
-        this.navDir = dir;
-        if (dir.account != null) {
-            // by account
-            const accountId = dir.account.accountId;
-            const browseFunc = (path) => app.browseAccount(accountId, path)
-            const execFunc = (action, path) => app.executeByAccount(action, path, accountId);
-            const bc = breadcrumbs(
-                () => app.listResources("resources-accounts"),
-                a(extName(dir.account), () => app.browseAccount(accountId), "account_box"),
-                dir.path, browseFunc);
-            this.drawDirDetails(dir, app, bc, browseFunc, execFunc);
-            return;
-        }
-        const topRes = dir.topResource;
-        if (topRes && topRes.shareId && !topRes.bookmarkId) {
-            // by share
-            const shareId = topRes.shareId;
-            const browseFunc = (path) => app.browseShare(shareId, path);
-            const execFunc = (action, path) => app.executeByShare(action, path, shareId);
-            const bc = breadcrumbs(
-                this.browseRefAction ? this.browseRefAction : () => app.dashboard(),
-                a(extName(dir.topResource), () => app.browseShare(shareId), "folder_special"),
-                dir.path, browseFunc);
-            this.drawDirDetails(dir, app, bc, browseFunc, execFunc);
-            return;
-        }
-        if (topRes && topRes.bookmarkId) {
-            // TODO by bookmark
-        }
+    drawDir(dir, helper) {
+        this.navDir = enumerateDirFiles(dir);
+        this.navHelper = helper;
+        this.drawDirDetails(dir, helper);
     }
 
-    reDrawDir(newSortBy, toggleSortDirection, app) {
+    reDrawDir(newSortBy, toggleSortDirection) {
         if (this.navDir) {
             if (newSortBy) {
                 this.sortBy = newSortBy;
@@ -287,22 +285,23 @@ export class MaterialUi {
             if (toggleSortDirection) {
                 this.sortAsc = !this.sortAsc;
             }
-            this.drawDir(this.navDir, app);
+            this.drawDirDetails(this.navDir, this.navHelper);
         }
     }
 
-    drawDirDetails(dir, app, dirBc, browseFunc, execFunc) {
-        const canSetShare = dir.account != null;
+    drawDirDetails(dir, helper) {
         setContent(fromTemplate("nav-dir-template"));
-        setContent(dirBc, "nav-dir-breadcrumbs");
+        setContent(
+            navBreadcrumbs(this.browseRefAction ? this.browseRefAction : helper.defaultBackToListAction(), dir.path, helper),
+            "nav-dir-breadcrumbs");
         const tables = [];
         if (dir.subDirs && dir.subDirs.length > 0) {
             dir.subDirs.sort(sorter("name", this.sortAsc));
-            tables.push(table(dir.subDirs, d => navSubdirRow(d, app, browseFunc, canSetShare), ["highlight"]));
+            tables.push(table(dir.subDirs, d => navSubdirRow(d, helper), ["highlight"]));
         }
         if (dir.files && dir.files.length > 0) {
             dir.files.sort(sorter(this.sortBy, this.sortAsc));
-            tables.push(table(dir.files, f => navFileRow(f, app, execFunc, canSetShare), ["highlight"]));
+            tables.push(table(dir.files, f => navFileRow(f, helper), ["highlight"]));
         }
         if (tables.length > 0) {
             setVisible("nav-dir-actions", true);
@@ -314,6 +313,13 @@ export class MaterialUi {
             tables.push(elm("i", "Directory is empty"));
         }
         setContent(tables, "nav-dir-tables");
+    }
+
+    updateFileAndRefreshDir(fileId, propName, propValue) {
+        if (this.navDir) {
+            this.navDir = updateDirFile(this.navDir, fileId, propName, propValue);
+            this.drawDirDetails(this.navDir, this.navHelper);
+        }
     }
 
     openModal(id) {
@@ -427,42 +433,116 @@ function shareListRow(share, app) {
     if (share.file) {
         // TODO file icon and actions depending on type
         row.append(td(name, "file_present"));
-        actions.push(a("Download", () => app.executeByShare(share.shareId, ""), "download"))
+        // actions.push(a("Download", () => app.executeByShare(share.shareId, ""), "download"))
     } else {
         row.append(td(a(name, () => app.browseShare(share.shareId, ""), "folder_special")));
         actions.push(a("Browse", () => app.browseShare(share.shareId, ""), "outbound"));
     }
-    if (share.path) {
-        actions.push(a("Edit", () => app.updateShare(share), "edit"));
-        actions.push(a("Delete", () => app.deleteShare(share), "delete"));
+    if (share.accountId) {
+        actions.push(
+            a("Edit", () => app.editShare(share), "edit"),
+            a("Delete", () => app.deleteShare(share.shareId), "delete"));
     }
     row.append(actionTd("act-share-" + share.shareId, actions));
     return row;
 }
 
-function navSubdirRow(dir, app, browseFunc, canSetShare) {
-    const row = tr("nav-dir-" + nextId());
-    row.append(td(a(dir.name, () => browseFunc(dir.path), "folder")));
-    return row;
-}
-
-function navFileRow(file, app, execFunc, canSetShare) {
-    const id = nextId();
-    const row = tr("nav-file-" + id);
-    const download = a("Download", () => execFunc("download", file.path), "download");
-    const actions = [download];
+function resourceShareListRow(share, app) {
+    const row = tr("tr-res-share-" + share.shareId);
+    const actions = [];
+    if (!share.file) {
+        actions.push(a("Browse", () => app.browseShare(share.shareId), "outbound"));
+    }
+    actions.push(
+        a("Edit", () => app.editShare(share), "edit"),
+        a("Delete", () => app.deleteShare(share.shareId), "delete"));
     row.append(
-        td(file.name),
-        td(timestamp(file.modified)),
-        td(fileSize(file.size)),
-        actionTd("act-file-" + id, actions)
+        td(share.shareId),
+        td(share.name, share.file ? "star" : "folder_special"),
+        td(share.accountUsername + " @ " + share.deviceIdentifier, "account_box"),
+        td(share.path),
+        td(share.shareType),
+        actionTd("act-res-share-" + share.shareId, actions)
     );
     return row;
 }
 
-function sortDir(dir, sortBy, sortDrc) {
-    console.log("Sort dir ", dir, sortBy, sortDrc);
+function navBreadcrumbs(refAction, path, helper) {
+    const bcs = [];
+    if (refAction) {
+        bcs.push(a("", refAction, "list"));
+    }
+    if (helper.browseAccountAction) {
+        bcs.push(a("", helper.browseAccountAction, "account_box"));
+    }
+    if (helper.browseShareAction) {
+        bcs.push(a("", helper.browseShareAction, "folder_special"));
+    }
+    var topIcon = "bookmark";
+    if (helper.topType === "account") {
+        topIcon = "account_box";
+    } else if (helper.topType === "share") {
+        topIcon = "folder_special";
+    }
+    bcs.push(a(extName(helper.topResource()), () => helper.goto(""), topIcon))
+    if (path) {
+        var curPath = "";
+        for (const pathItem of path.split("/")) {
+            if (pathItem) {
+                curPath += "/" + pathItem;
+                const linkPath = curPath;
+                bcs.push(curPath === path
+                    ? elm("span", pathItem, "navigate_next")
+                    : a(pathItem, () => helper.goto(linkPath), "navigate_next")
+                );
+            }
+        }
+    }
+    return bcs;
+}
 
+function navSubdirRow(dir, helper) {
+    const row = tr("nav-dir-" + dir.fileId);
+    row.append(
+        td(a(dir.name, () => helper.goto(dir.path), "folder")),
+        actionTd("act-dir-" + dir.fileId, navActions(dir, helper), navButtons(dir, helper)));
+    return row;
+}
+
+function navFileRow(file, helper) {
+    const row = tr("nav-file-" + file.fileId);
+    row.append(
+        td(file.name),
+        td(timestamp(file.modified)),
+        td(fileSize(file.size)),
+        actionTd("act-file-" + file.fileId, navActions(file, helper), navButtons(file, helper))
+    );
+    return row;
+}
+
+function navActions(file, helper) {
+    const actions = [];
+    if (file.file) {
+        actions.push(a("Download", () => helper.download(file.path), "download"));
+    }
+    if (helper.account) {
+        if (file.shareId) {
+            actions.push(
+                a("Edit share", () => helper.editShare(file), "star"),
+                a("Stop share", () => helper.stopShare(file), "star_outline"));
+        } else {
+            actions.push(a("Share", () => helper.editShare(file), "star"));
+        }
+    }
+    return actions;
+}
+
+function navButtons(file, helper) {
+    const buttons = [];
+    if (helper.account && file.shareId) {
+        buttons.push(a("", () => helper.editShare(file), "star"))
+    }
+    return buttons;
 }
 
 function sorter(sortBy, asc) {
@@ -496,19 +576,19 @@ function fromTemplate(templateId) {
 }
 
 function tableContentFromTemplate(templateId, items, rowBuilder) {
-    const fragment = byId(templateId).content.cloneNode(true);
+    const fragment = fromTemplate(templateId);
     const tbody = fragment.querySelector("tbody");
     items.forEach(item => tbody.append(rowBuilder(item)));
     return fragment;
 }
 
-function actionTd(id, links, buttons) {
+function actionTd(id, actions, buttons) {
     const trigger = a(null, null, "more_vert", null, ["dropdown-trigger"]);
     trigger.setAttribute("data-target", id);
     const dropdown = document.createElement('ul');
     dropdown.classList.add("dropdown-content");
     dropdown.id = id;
-    links.forEach(a => {
+    actions.forEach(a => {
         const li = document.createElement('li');
         li.append(a);
         dropdown.append(li);
@@ -520,6 +600,17 @@ function actionTd(id, links, buttons) {
     }
     td.append(trigger, dropdown);
     return td;
+}
+
+function enumerateDirFiles(dir) {
+    dir.fileId = nextId();
+    if (dir.subDirs && dir.subDirs.length > 0) {
+        dir.subDirs.forEach(d => d.fileId = nextId());
+    }
+    if (dir.files && dir.files.length > 0) {
+        dir.files.forEach(f => f.fileId = nextId());
+    }
+    return dir;
 }
 
 function tr(id) {
@@ -572,13 +663,6 @@ function icon(iconId, classes) {
     return icon;
 }
 
-function buildTableFromTemplate(templateId, items, toId, toCells) {
-    const fragment = byId(templateId).content.cloneNode(true);
-    const tbody = fragment.querySelector("tbody");
-    items.forEach(item => tbody.append(buildTableRow(toId(item), toCells(item))));
-    return fragment;
-}
-
 function setContent(newContent, containerId) {
     const container = byId(containerId ? containerId : 'content');
     if (Array.isArray(newContent)) {
@@ -606,53 +690,8 @@ function setVisible(id, visible) {
     }
 }
 
-function buildTableRow(id, items) {
-    const row = document.createElement('tr');
-    row.id = id;
-    items.forEach(item => row.append(Array.isArray(item) ? elementNode('td', item) : elementText('td', item)));
-    return row;
-}
-
-function elementNode(tag, children) {
-    const elm = document.createElement(tag);
-    children.forEach((item => elm.append(item)));
-    return elm;
-}
-
-function elementText(tag, text) {
-    const elm = document.createElement(tag);
-    elm.textContent = text;
-    return elm;
-}
-
-function button(label, onclick, cls) {
-    const btn = elementText('a', label);
-    btn.setAttribute('class', 'btn-small btn-flat');
-    btn.onclick = onclick;
-    return btn;
-}
-
 function extName(item) {
     return (item.username ? item.username : item.name) + " @ " + item.deviceIdentifier;
-}
-
-function breadcrumbs(refAction, topElm, path, pathFunc) {
-    const bcs = [];
-    if (refAction) {
-        bcs.push(a("", refAction, "list"));
-    }
-    bcs.push(topElm)
-    if (path) {
-        var curPath = "";
-        for (const pathItem of path.split("/")) {
-            if (pathItem) {
-                curPath += "/" + pathItem;
-                const linkPath = curPath;
-                bcs.push(a(pathItem, () => pathFunc(linkPath), "navigate_next"));
-            }
-        }
-    }
-    return bcs;
 }
 
 function fileSize(value) {
