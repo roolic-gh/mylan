@@ -118,6 +118,8 @@ export class App {
                 this.browseAccount(subs[1], path);
             } else if (subs[0] === "share") {
                 this.browseShare(subs[1], path);
+            } else if (subs[0] === "bookmark") {
+                this.browseBookmark(subs[1], path);
             } else {
                 this.dashboard()
             }
@@ -133,8 +135,7 @@ export class App {
     listDashboard(navId) {
         setNav("dashboard-" + navId);
         if (navId === "user-bookmarks") {
-            // TODO BOOKMARKS
-            console.log("Bookmarks");
+            this.client.getBookmarkList((bookmarks) => this.ui.drawBookmarkList(bookmarks, this));
         } else if (navId === "user-history") {
             // TODO HISTORY
             console.log("History");
@@ -142,7 +143,6 @@ export class App {
             this.client.getShareList((shares) => this.ui.drawAllShares(shares, this));
         }
     }
-
 
     listResources(navId) {
         this.ui.drawResourcesTabs(navId, (id) => this.listResource(id));
@@ -224,7 +224,7 @@ export class App {
         const share = this.ui.shareFromModal();
         this.client.createOrUpdateShare(share, (response) => {
             this.ui.closeModal();
-            report(share.shareId ? "Share udated" : "Resource shared");
+            report(share.shareId ? "Share updated" : "Resource shared");
             this.refresh();
         });
     }
@@ -240,6 +240,34 @@ export class App {
     browseShare(shareId, path) {
         this.client.readDirByShare(shareId, path ? path : "", (response) => {
             setNav("browse-share/" + shareId + (path ? path : "/"));
+            this.ui.drawDir(response, new NavHelper(this, response));
+        });
+    }
+
+    editBookmark(bookmark, fileId) {
+        this.ui.bookmarkModal(bookmark, fileId);
+    }
+
+    updateBookmark() {
+        const bookmark = this.ui.bookmarkFromModal();
+        this.client.createOrUpdateBookmark(bookmark, (response) => {
+            this.ui.closeModal();
+            report(bookmark.bookmarkId ? "Bookmark updated" : "Bookmark created");
+            this.refresh();
+        });
+    }
+
+    deleteBookmark(bookmarkId, fileId) {
+        // TODO confirm dialog
+        this.client.deleteBookmark(bookmarkId, () => {
+            report("Bookmark deleted.");
+            this.refresh();
+        });
+    }
+
+    browseBookmark(bookmarkId, path) {
+        this.client.readDirByBookmark(bookmarkId, path ? path : "", (response) => {
+            setNav("browse-bookmark/" + bookmarkId + (path ? path : "/"));
             this.ui.drawDir(response, new NavHelper(this, response));
         });
     }
@@ -301,18 +329,21 @@ class NavHelper {
     shortcutFunc = null;
     browseAccountAction = null;
     browseShareAction = null;
+    canShare = false;
+    canBookmark = false;
 
     constructor(app, dir) {
         this.app = app;
+        this.canBookmark = app.user && !app.user.isGuest;
         if (dir.account) {
             this.topType = "account";
             this.account = dir.account;
             const accountId = this.account.accountId;
             this.browseFunc = (path) => app.browseAccount(accountId, path);
             this.shortcutFunc = (path, callback) => app.client.shortcutByAccount(accountId, path, callback);
+            this.canShare = true;
         } else {
             this.topRes = dir.topResource;
-            console.log(this.topRes);
             if (this.topRes.accountId) {
                 this.browseAccountAction = () => app.browseAccount(this.topRes.accountId);
             }
@@ -322,9 +353,9 @@ class NavHelper {
                 this.browseFunc = (path) => app.browseShare(shareId, path);
                 this.shortcutFunc = (path, callback) => app.client.shortcutByShare(shareId, path, callback);
 
-            } else if (topRes.bookmarkId) {
+            } else if (this.topRes.bookmarkId) {
                 this.topType = "bookmark";
-                const bookmarkId = topRes.bookmarkId;
+                const bookmarkId = this.topRes.bookmarkId;
                 this.browseFunc = (path) => app.browseBookmark(bookmarkId, path);
                 this.shortcutFunc = (path, callback) => app.client.shortcutByBookmark(bookmarkId, path, callback);
                 if (this.topRes.shareId) {
@@ -368,6 +399,45 @@ class NavHelper {
 
     stopShare(file) {
         this.app.deleteShare(file.shareId, file.fileId);
+    }
+
+    editBookmark(file) {
+        if (file.bookmarkId) {
+            this.app.client.getBookmark(file.bookmarkId, (response) => this.app.editBookmark(response, file.fileId));
+        } else {
+            const bookmark = {
+                name: file.name,
+                path: file.path,
+                file: file.file
+            };
+            if (this.account) {
+                // by account
+                bookmark.accountId = this.account.accountId;
+                bookmark.accountUsername = this.account.username;
+                bookmark.deviceIdentifier = this.account.deviceIdentifier;
+            } else {
+                if (this.topRes.shareId) {
+                    // by share or bookmark referencing share
+                    bookmark.shareId = this.topRes.shareId;
+                    bookmark.shareName = this.topRes.bookmarkId ? this.topRes.shareName : this.topRes.name;
+                } else if (this.topRes.accountId) {
+                    // by account or bookmark bookmark referencing account
+                    bookmark.accountId = this.topRes.accountId;
+                    bookmark.accountUsername = this.topRes.bookmarkId
+                        ? this.topRes.accountUsername : this.topRes.username;
+                }
+                if (this.topRes.bookmarkId) {
+                    // set full path to reference if by bookmark
+                    bookmark.path = this.topRes.path + file.path;
+                }
+                bookmark.deviceIdentifier = this.topRes.deviceIdentifier;
+            }
+            this.app.editBookmark(bookmark, file.fileId);
+        }
+    }
+
+    deleteBookmark(file) {
+        this.app.deleteBookmark(file.bookmarkId, file.fileId);
     }
 }
 

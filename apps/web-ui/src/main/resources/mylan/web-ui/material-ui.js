@@ -205,8 +205,8 @@ export class MaterialUi {
         byId("share-account-input").value = share.accountUsername + " @ " + share.deviceIdentifier;
         byId("share-account-id-input").value = share.accountId;
         byId("share-is-file-input").value = share.file ? "true" : "";
-        byId("share-modal-header").innerHTML = share.shareId ? "Edit Share" : "Share resource";
-        byId("share-modal-action-btn").text = share.shareId ? "Update" : "Create Share";
+        byId("share-modal-header").innerHTML = share.shareId ? "Edit Share" : "New Share";
+        byId("share-modal-action-btn").text = share.shareId ? "Update" : "Create";
         this.openModal("share-modal");
     }
 
@@ -219,6 +219,48 @@ export class MaterialUi {
             shareType: byId("share-type-input").value,
             accountId: byId("share-account-id-input").value,
             file: byId("share-is-file-input").value === "true"
+        };
+    }
+
+    drawBookmarkList(bookmarks, app) {
+        bookmarks.sort(sorter(null, true));
+        setContent(
+            tableContentFromTemplate("user-bookmarks-template", bookmarks,
+                (bookmark) => bookmarkListRow(bookmark, app, true)),
+            "user-bookmarks");
+    }
+
+    bookmarkModal(bookmark, fileId) {
+        byId("bookmark-id-input").value = bookmark.bookmarkId ? bookmark.bookmarkId : "";
+        byId("bookmark-file-id-input").value = fileId ? fileId : "";
+        byId("bookmark-name-input").value = bookmark.name;
+        byId("bookmark-path-input").value = bookmark.path;
+        byId("bookmark-account-id-input").value = bookmark.accountId ? bookmark.accountId : "";
+        byId("bookmark-share-id-input").value = bookmark.shareId ? bookmark.shareId : "";
+        byId("bookmark-is-file-input").value = bookmark.file ? "true" : "";
+        if (bookmark.accountId) {
+            byId("bookmark-ref-icon").innerHTML = "account_box";
+            byId("bookmark-ref-label").innerHTML = "Account";
+            byId("bookmark-ref-input").value = bookmark.accountUsername + " @ " + bookmark.deviceIdentifier;
+        } else {
+            byId("bookmark-ref-icon").innerHTML = "folder_special";
+            byId("bookmark-ref-label").innerHTML = "Share";
+            byId("bookmark-ref-input").value = bookmark.shareName + " @ " + bookmark.deviceIdentifier;
+        }
+        byId("bookmark-modal-header").innerHTML = bookmark.bookmarkId ? "Edit Bookmark" : "New Bookmark";
+        byId("bookmark-modal-action-btn").text = bookmark.bookmarkId ? "Update" : "Create";
+        this.openModal("bookmark-modal");
+    }
+
+    bookmarkFromModal() {
+        return {
+            bookmarkId: byId("bookmark-id-input").value,
+            fileId: byId("bookmark-file-id-input").value,
+            name: byId("bookmark-name-input").value,
+            path: byId("bookmark-path-input").value,
+            accountId: byId("bookmark-account-id-input").value,
+            shareId: byId("bookmark-share-id-input").value,
+            file: byId("bookmark-is-file-input").value === "true"
         };
     }
 
@@ -467,6 +509,23 @@ function resourceShareListRow(share, app) {
     return row;
 }
 
+function bookmarkListRow(bookmark, app) {
+    const row = tr("tr-bkm-" + bookmark.bookmarkId);
+    const actions = [];
+    if (bookmark.file) {
+        // TODO file icon and actions depending on type
+        row.append(td(extName(bookmark), "bookmark"));
+    } else {
+        row.append(td(a(extName(bookmark), () => app.browseBookmark(bookmark.bookmarkId), "bookmark")));
+    }
+    actions.push(
+        a("Edit", () => app.editBookmark(bookmark), "edit"),
+        a("Delete", () => app.deleteBookmark(bookmark.bookmarkId), "delete")
+    );
+    row.append(actionTd("act-bkm-" + bookmark.bookmarkId, actions))
+    return row;
+}
+
 function navBreadcrumbs(refAction, path, helper) {
     const bcs = [];
     if (refAction) {
@@ -525,7 +584,7 @@ function navActions(file, helper) {
     if (file.file) {
         actions.push(a("Download", () => helper.download(file.path), "download"));
     }
-    if (helper.account) {
+    if (helper.canShare) {
         if (file.shareId) {
             actions.push(
                 a("Edit share", () => helper.editShare(file), "star"),
@@ -534,13 +593,25 @@ function navActions(file, helper) {
             actions.push(a("Share", () => helper.editShare(file), "star"));
         }
     }
+    if (helper.canBookmark) {
+        if (file.bookmarkId) {
+            actions.push(
+                a("Edit bookmark", () => helper.editBookmark(file), "bookmark"),
+                a("Delete bookmark", () => helper.deleteBookmark(file), "bookmark_border"));
+        } else {
+            actions.push(a("Bookmark", () => helper.editBookmark(file), "bookmark"));
+        }
+    }
     return actions;
 }
 
 function navButtons(file, helper) {
     const buttons = [];
-    if (helper.account && file.shareId) {
+    if (helper.canShare && file.shareId) {
         buttons.push(a("", () => helper.editShare(file), "star"))
+    }
+    if (helper.canBookmark && file.bookmarkId) {
+        buttons.push(a("", () => helper.editBookmark(file), "bookmark"))
     }
     return buttons;
 }
@@ -559,7 +630,6 @@ function sorter(sortBy, asc) {
     return asc
         ? (a, b) => a.name.localeCompare(b.name)
         : (a, b) => b.name.localeCompare(a.name);
-
 }
 
 function table(items, rowBuilder, classes) {
@@ -583,6 +653,21 @@ function tableContentFromTemplate(templateId, items, rowBuilder) {
 }
 
 function actionTd(id, actions, buttons) {
+    const td = document.createElement('td');
+    td.classList.add("actions");
+    if (buttons) {
+        buttons.forEach(b => td.append(b));
+    }
+    if (actions) {
+        actionDropDown(id, actions).forEach(dd => td.append(dd));
+    }
+    return td;
+}
+
+function actionDropDown(id, actions) {
+    if (!actions || actions.length < 1) {
+        return [];
+    }
     const trigger = a(null, null, "more_vert", null, ["dropdown-trigger"]);
     trigger.setAttribute("data-target", id);
     const dropdown = document.createElement('ul');
@@ -593,17 +678,11 @@ function actionTd(id, actions, buttons) {
         li.append(a);
         dropdown.append(li);
     });
-    const td = document.createElement('td');
-    td.classList.add("actions");
-    if (buttons) {
-        buttons.forEach(b => td.append(b));
-    }
-    td.append(trigger, dropdown);
-    return td;
+    return [trigger, dropdown];
 }
 
 function enumerateDirFiles(dir) {
-    dir.fileId = nextId();
+    dir.fileId = -1;
     if (dir.subDirs && dir.subDirs.length > 0) {
         dir.subDirs.forEach(d => d.fileId = nextId());
     }

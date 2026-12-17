@@ -130,6 +130,24 @@ export class Client {
         this.request("GET", "/nav/share/" + shareId + "/shortcut" + subPath(path), callback);
     }
 
+    getBookmarkList(callback) {
+        this.request("GET", "/nav/bookmarks", callback)
+    }
+
+    getBookmark(bookmarkId, callback) {
+        this.request("GET", "/nav/bookmark/" + bookmarkId, callback);
+    }
+
+    createOrUpdateBookmark(bookmark, callback) {
+        const path = "/nav/res/bookmark" + (bookmark.bookmarkId ? "/" + bookmark.bookmarkId : "");
+        const method = bookmark.bookmarkId ? "PATCH" : "POST";
+        this.request(method, path, callback, bookmark);
+    }
+
+    deleteBookmark(bookmarkId, callback) {
+        this.request("DELETE", "/nav/res/bookmark/" + bookmarkId, callback);
+    }
+
     readDirByBookmark(bookmarkId, path, callback) {
         this.request("GET", "/nav/bookmark/" + bookmarkId + "/dir" + subPath(path), callback);
     }
@@ -190,7 +208,7 @@ export class Client {
             (response) => {
                 showProgress(false);
                 if (response.status == 401 && this.token != null) {
-                    // authorization header is bein rejected
+                    // authorization header was rejected
                     reportError("Session expired. Please reload & relogin.");
                     this.clearToken();
                     return {};

@@ -20,6 +20,10 @@ td a .material-icons,
     /* font-size: 1em; */
 }
 
+.dropdown-content li a .material-icons {
+    margin-right: 10px;
+}
+
 td.actions {
     width: 30%;
     text-align: right;

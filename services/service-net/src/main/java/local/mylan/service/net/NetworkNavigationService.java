@@ -441,6 +441,7 @@ public final class NetworkNavigationService implements NavigationService {
         copy.setAccountId(bookmark.getAccountId());
         copy.setAccountUsername(bookmark.getAccountUsername());
         copy.setShareId(bookmark.getShareId());
+        copy.setShareName(bookmark.getShareName());
         copy.setPath(bookmark.getPath());
         return copy;
     }
@@ -461,7 +462,7 @@ public final class NetworkNavigationService implements NavigationService {
     public NavDirectory readDeviceDirectoryByAccount(final Integer userId, final Integer accountId,
         final String path) {
 
-        final var account = ensureUnlocked(validAccount(accountId, userId));
+        final var account = validAccount(accountId, userId);
         final var dir = readDirectory(getPointer(account, path));
         dir.setAccount(copyAccount(account));
         setDirPathsAndRefs(dir, path, sharePathMap(accountId, path, null), bookmarkPathMap(accountId, path, null));
@@ -474,7 +475,7 @@ public final class NetworkNavigationService implements NavigationService {
         final var account = validAccount(share.getAccountId());
         final var dir = readDirectory(getPointer(share, userId, path));
         dir.setTopResource(copyShare(share,
-            Objects.equals(account.getUserId(), userId) ? Set.of(account.getAccountId()) : Set.of()
+            userId != null && Objects.equals(account.getUserId(), userId) ? Set.of(account.getAccountId()) : Set.of()
         ));
         setDirPathsAndRefs(dir, path, Map.of(), bookmarkPathMap(shareId, userId, path, null));
         return dir;
@@ -507,7 +508,7 @@ public final class NetworkNavigationService implements NavigationService {
     private NavPointer getPointer(final NavResourceBookmark bookmark, final Integer userId, final String path) {
         final String subPath = joinPaths(bookmark.getPath(), path);
         if (bookmark.getAccountId() != null) {
-            final var account = ensureUnlocked(validAccount(bookmark.getAccountId(), userId));
+            final var account = validAccount(bookmark.getAccountId(), userId);
             return getPointer(account, subPath);
         }
         final var share = validShare(bookmark.getShareId());
@@ -522,6 +523,7 @@ public final class NetworkNavigationService implements NavigationService {
     }
 
     private NavDirectory readDirectory(final NavPointer pointer) {
+        ensureUnlocked(pointer.account);
         final var accessor = validAccessor(pointer.device.getProtocol());
         if (conf.dirCacheEnabled()) {
             final var key = new NavKey(pointer.account.getAccountId(), pointer.path);

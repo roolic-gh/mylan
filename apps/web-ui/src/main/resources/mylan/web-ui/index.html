@@ -324,6 +324,37 @@
         </table>
     </template>
 
+    <div id="bookmark-modal" class="modal">
+        <div class="modal-content">
+            <h4 id="bookmark-modal-header">Share Resource</h4>
+            <div class="row">
+                <div class="input-field col s12">
+                    <input id="bookmark-name-input" type="text" class="validate" />
+                    <label for="bookmark-name-input">Name</label>
+                </div>
+                <div class="input-field col s12">
+                    <i id="bookmark-ref-icon" class="material-icons prefix"></i>
+                    <input id="bookmark-ref-input" type="text" disabled class="validate" />
+                    <label id="bookmark-ref-label" for="bookmark-ref-input"></label>
+                </div>
+                <div class="input-field col s12">
+                    <i class="material-icons prefix">navigate_next</i>
+                    <input id="bookmark-path-input" type="text" disabled class="validate" />
+                    <label for="bookmark-path-input">Path</label>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <a href="#" class="btn" id="bookmark-modal-action-btn" onclick="app.updateBookmark()">Share</a>
+            <a href="#" class="modal-close btn-flat">Close</a>
+            <input id="bookmark-id-input" type="hidden" />
+            <input id="bookmark-account-id-input" type="hidden" />
+            <input id="bookmark-share-id-input" type="hidden" />
+            <input id="bookmark-file-id-input" type="hidden" />
+            <input id="bookmark-is-file-input" type="hidden" />
+        </div>
+    </div>
+
     <!-- users -->
     <template id="user-list-template">
         <h2>Users</h2>
