@@ -39,7 +39,7 @@ public interface UserRestService {
     @RequestMapping(method = "POST", path = "/user/change-password", description = "Change own password")
     void changePassword(@RequestBody ChangePassword passwordChange, UserContext userCtx);
 
-    @RequestMapping(method = "POST", path = "/user/{id}/reset-password", description = "Reset user password")
+    @RequestMapping(method = "POST", path = "/user/{id:\\d+}/reset-password", description = "Reset user password")
     void resetPassword(@PathParameter("id") Integer userId, UserContext userCtx);
 
     @RequestMapping(method = "POST", path = "/user/create", description = "Create user")
@@ -51,10 +51,10 @@ public interface UserRestService {
     @RequestMapping(method = "PATCH", path = "/user/status", description = "Update user status")
     void updateUserStatus(@RequestBody UserStatus status, UserContext userCtx);
 
-    @RequestMapping(method = "DELETE", path = "/user/{id}", description = "Delete user")
+    @RequestMapping(method = "DELETE", path = "/user/{id:\\d+}", description = "Delete user")
     void deleteUser(@PathParameter("id") Integer userId, UserContext userCtx);
 
-    @RequestMapping(method = "GET", path = "/user/{id}", description = "Get user by ID")
+    @RequestMapping(method = "GET", path = "/user/{id:\\d+}", description = "Get user by ID")
     User getUser(@PathParameter("id") Integer userId, UserContext userCtx);
 
     @RequestMapping(method = "GET", path = "/user/list", description = "Get user list")

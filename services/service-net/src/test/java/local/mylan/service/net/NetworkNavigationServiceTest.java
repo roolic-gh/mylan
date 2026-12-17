@@ -64,6 +64,7 @@ import local.mylan.service.api.events.CrudOperation;
 import local.mylan.service.api.events.DeviceAccountCrudEvent;
 import local.mylan.service.api.events.DeviceCrudEvent;
 import local.mylan.service.api.events.DiscoveryDevicesEvent;
+import local.mylan.service.api.events.UserAccountResetEvent;
 import local.mylan.service.api.events.UserBookmarkCrudEvent;
 import local.mylan.service.api.events.UserShareCrudEvent;
 import local.mylan.service.api.exceptions.UnauthorizedException;
@@ -322,6 +323,11 @@ class NetworkNavigationServiceTest {
 
         // cascade on device remove
         notificationService.raiseEvent(new DeviceCrudEvent(DEVICE_ID1, CrudOperation.DELETE));
+        assertAccountListWithStates(List.of(account2exp), service.listUserDeviceAccounts(USER_ID2));
+
+        // reset accounts
+        notificationService.raiseEvent(new UserAccountResetEvent(USER_ID2));
+        account2exp.setState(INVALID);
         assertAccountListWithStates(List.of(account2exp), service.listUserDeviceAccounts(USER_ID2));
     }
 

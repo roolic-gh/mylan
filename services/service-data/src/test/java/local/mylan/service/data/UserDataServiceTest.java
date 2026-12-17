@@ -25,7 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import local.mylan.service.api.UserService;
+import local.mylan.service.api.events.UserPasswordResetEvent;
+import local.mylan.service.api.events.UserStatusUpdateEvent;
 import local.mylan.service.api.exceptions.NoDataException;
 import local.mylan.service.api.model.User;
 import local.mylan.service.api.model.UserCredentials;
@@ -37,6 +40,7 @@ import local.mylan.service.test.TestNotificationService;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -58,17 +62,24 @@ public class UserDataServiceTest {
 
     static SessionFactory sessionFactory;
     static UserService userService;
+    static TestNotificationService notificationService;
     static User persistedUser;
 
     @BeforeAll
     static void beforeAll() {
         sessionFactory = setupSessionFactory(UserEntity.class, UserCredEntity.class);
-        userService = new UserDataService(sessionFactory, new TestEncryptionService(), new TestNotificationService());
+        notificationService = new TestNotificationService();
+        userService = new UserDataService(sessionFactory, new TestEncryptionService(), notificationService);
     }
 
     @AfterAll
     static void afterAll() {
         tearDownSessionFactory(sessionFactory);
+    }
+
+    @BeforeEach
+    void beforeEach(){
+        notificationService.reset();
     }
 
     @Test
@@ -125,6 +136,7 @@ public class UserDataServiceTest {
             userService.getUserByCredentials(new UserCredentials(USERNAME1, USERNAME1)).orElseThrow();
         assertEquals(userId, checkLogin.getUserId());
         assertTrue(userService.userMustChangePassword(userId));
+        assertEquals(List.of(new UserPasswordResetEvent(userId)), notificationService.getEvents());
 
         // non-existing user
         assertThrows(NoDataException.class, () -> userService.resetUserPassword(-1));
@@ -148,17 +160,23 @@ public class UserDataServiceTest {
     @Order(6)
     void updateUserStatus() {
         final var userId = persistedUser.getUserId();
+
         // disable user
         assertFalse(userService.getUserById(userId, FOR_ADMIN_PURPOSES).orElseThrow().isDisabled());
         userService.updateUserStatus(new UserStatus(userId, IS_DISABLED));
         assertTrue(userService.getUserById(userId, FOR_ADMIN_PURPOSES).orElseThrow().isDisabled());
+        assertEquals(List.of(new UserStatusUpdateEvent(userId, IS_DISABLED)), notificationService.getEvents());
+
         // ensure diabled user is not allowed for update
         final var updated = userService.updateUser(new User(userId, USERNAME1, NAME1, IS_ADMIN));
         assertNotNull(updated);
         assertEquals(NAME2, updated.getDisplayName());
+
         // enable user
+        notificationService.reset();
         userService.updateUserStatus(new UserStatus(userId, IS_ENABLED));
         assertFalse(userService.getUserById(userId, FOR_ADMIN_PURPOSES).orElseThrow().isDisabled());
+        assertEquals(List.of(new UserStatusUpdateEvent(userId, IS_ENABLED)), notificationService.getEvents());
 
         // non-existing user
         assertThrows(NoDataException.class,

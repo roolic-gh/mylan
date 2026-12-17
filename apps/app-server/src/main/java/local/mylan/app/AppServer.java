@@ -91,9 +91,8 @@ final class AppServer {
             List.of(smb, localfs));
 
         // rest endpoints
-        final var userRestService = new DefaultUserRestService(userService, sessionMgr);
         final var restDispatcher = new RestServiceDispatcher("/rest", List.of(
-            userRestService,
+            new DefaultUserRestService(userService, navResourceService, sessionMgr),
             new DefaultDiscoveryRestService(discoveryService, notificationService),
             new DefaultNavResourceRestService(navResourceService),
             new DefaultNavigationRestService(navigationService)

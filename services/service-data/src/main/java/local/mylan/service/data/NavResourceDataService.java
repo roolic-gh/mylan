@@ -34,6 +34,7 @@ import local.mylan.service.api.NotificationService;
 import local.mylan.service.api.events.CrudOperation;
 import local.mylan.service.api.events.DeviceAccountCrudEvent;
 import local.mylan.service.api.events.DeviceCrudEvent;
+import local.mylan.service.api.events.UserAccountResetEvent;
 import local.mylan.service.api.events.UserBookmarkCrudEvent;
 import local.mylan.service.api.events.UserShareCrudEvent;
 import local.mylan.service.api.exceptions.DataCollisionException;
@@ -411,6 +412,17 @@ public class NavResourceDataService extends AbstractDataService implements NavRe
         });
         if (removed) {
             notificationService.raiseEvent(new DeviceAccountCrudEvent(accountId, CrudOperation.DELETE));
+        }
+    }
+
+    @Override
+    public void resetUserAccounts(final Integer userId) {
+        requireNonNull(userId, "userId is required");
+        final var reset = fromTransaction(session ->
+            session.createNamedMutationQuery(Queries.RESET_USER_ACCOUNTS)
+                .setParameter("userId", userId).executeUpdate());
+        if (reset > 0) {
+            notificationService.raiseEvent(new UserAccountResetEvent(userId));
         }
     }
 

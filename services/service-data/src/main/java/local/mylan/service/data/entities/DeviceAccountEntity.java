@@ -36,6 +36,8 @@ import org.hibernate.annotations.OnDeleteAction;
     query = "SELECT a FROM DeviceAccountEntity a WHERE a.userId = :userId")
 @NamedQuery(name = Queries.GET_LOCAL_ACCOUNT, resultClass = DeviceAccountEntity.class,
     query = "SELECT a FROM DeviceAccountEntity a WHERE a.device.protocol = DeviceProtocol.LOCAL")
+@NamedQuery(name = Queries.RESET_USER_ACCOUNTS,
+    query = "UPDATE DeviceAccountEntity a SET a.key = NULL, a.password = NULL WHERE a.userId = :userId")
 
 @Entity
 @Table(name = "device_accounts", uniqueConstraints = {@UniqueConstraint(columnNames = {"device_id", "username"})})

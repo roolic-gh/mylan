@@ -45,6 +45,7 @@ import local.mylan.service.api.NotificationService;
 import local.mylan.service.api.events.DeviceAccountCrudEvent;
 import local.mylan.service.api.events.DeviceCrudEvent;
 import local.mylan.service.api.events.DiscoveryDevicesEvent;
+import local.mylan.service.api.events.UserAccountResetEvent;
 import local.mylan.service.api.events.UserBookmarkCrudEvent;
 import local.mylan.service.api.events.UserShareCrudEvent;
 import local.mylan.service.api.exceptions.UnauthorizedException;
@@ -113,6 +114,7 @@ public final class NetworkNavigationService implements NavigationService {
             notificationService.registerEventListener(DiscoveryDevicesEvent.class, this::onDiscovery),
             notificationService.registerEventListener(DeviceCrudEvent.class, this::onDeviceCrud),
             notificationService.registerEventListener(DeviceAccountCrudEvent.class, this::onDeviceAccountCrud),
+            notificationService.registerEventListener(UserAccountResetEvent.class, this::onUserAccountReset),
             notificationService.registerEventListener(UserShareCrudEvent.class, this::onUserShareCrud),
             notificationService.registerEventListener(UserBookmarkCrudEvent.class, this::onUserBookmarkCrud)
         );
@@ -286,6 +288,16 @@ public final class NetworkNavigationService implements NavigationService {
             account.lock();
         }
         return copyAccount(account);
+    }
+
+    private void onUserAccountReset(final UserAccountResetEvent event) {
+        final var userId = event.userId();
+        accountMap.values().stream()
+            .filter(account -> Objects.equals(account.getUserId(), userId))
+            .forEach(account -> {
+                account.reset();
+                account.setState(DeviceAccountState.INVALID);
+            });
     }
 
     private void onDeviceAccountCrud(final DeviceAccountCrudEvent event) {

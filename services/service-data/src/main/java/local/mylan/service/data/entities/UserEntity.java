@@ -26,7 +26,7 @@ import jakarta.persistence.Table;
 
 @NamedQuery(name = Queries.GET_ALL_USERS, resultClass = UserEntity.class,
     query = "SELECT u FROM UserEntity u")
-@NamedQuery(name = Queries.GET_ACTIVE_USERS,resultClass = UserEntity.class,
+@NamedQuery(name = Queries.GET_ACTIVE_USERS, resultClass = UserEntity.class,
     query = "SELECT u FROM UserEntity u WHERE u.disabled=false")
 @NamedQuery(name = Queries.GET_ACTIVE_ADMINS_COUNT, resultClass = UserEntity.class,
     query = "SELECT COUNT(*) FROM UserEntity u WHERE u.disabled = false AND u.isAdmin = true")

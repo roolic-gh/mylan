@@ -21,6 +21,8 @@ import java.util.Optional;
 import local.mylan.service.api.EncryptionService;
 import local.mylan.service.api.NotificationService;
 import local.mylan.service.api.UserService;
+import local.mylan.service.api.events.UserPasswordResetEvent;
+import local.mylan.service.api.events.UserStatusUpdateEvent;
 import local.mylan.service.api.exceptions.NoDataException;
 import local.mylan.service.api.model.User;
 import local.mylan.service.api.model.UserCredentials;
@@ -88,6 +90,7 @@ public class UserDataService extends AbstractDataService implements UserService 
                 .setParameter("password", toHash(userEntity.getUsername()))
                 .executeUpdate()
         );
+        notificationService.raiseEvent(new UserPasswordResetEvent(userId));
     }
 
     @Override
@@ -159,6 +162,7 @@ public class UserDataService extends AbstractDataService implements UserService 
         if (updated < 1) {
             throw new NoDataException("User not found");
         }
+        notificationService.raiseEvent(new UserStatusUpdateEvent(status.getUserId(), status.isDisabled()));
     }
 
     @Override

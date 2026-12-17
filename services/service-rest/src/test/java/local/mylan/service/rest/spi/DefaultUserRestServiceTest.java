@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Optional;
+import local.mylan.service.api.NavResourceService;
 import local.mylan.service.api.UserService;
 import local.mylan.service.api.exceptions.NoDataException;
 import local.mylan.service.api.exceptions.UnauthorizedException;
@@ -61,22 +62,26 @@ class DefaultUserRestServiceTest {
     @Mock
     UserService userService;
     @Mock
+    NavResourceService navResourceService;
+    @Mock
     SessionManager sessionMgr;
 
     private UserRestService restService;
 
     @BeforeEach
     void beforeEach() {
-        restService = new DefaultUserRestService(userService, sessionMgr);
+        restService = new DefaultUserRestService(userService, navResourceService, sessionMgr);
     }
 
     @Test
     void signIn() {
-
+        // TODO add test
     }
 
     @Test
     void signOut() {
+        restService.signOut(USER_CTX);
+        verify(sessionMgr, times(1)).closeSession(USER_CTX);
 
     }
 
@@ -122,6 +127,16 @@ class DefaultUserRestServiceTest {
         verify(sessionMgr, times(1)).closeUserSessions(USER_ID);
         assertThrows(IllegalArgumentException.class, () -> restService.deleteUser(ADMIN_ID, ADMIN_CTX));
         assertThrows(UnauthorizedException.class, () -> restService.deleteUser(USER_ID, USER2_CTX));
+    }
+    @Test
+    void resetUserPassword(){
+        restService.resetPassword(USER_ID, ADMIN_CTX);
+        verify(userService, times(1)).resetUserPassword(USER_ID);
+        verify(navResourceService, times(1)).resetUserAccounts(USER_ID);
+        verify(sessionMgr, times(1)).closeUserSessions(USER_ID);
+
+        assertThrows(UnauthorizedException.class, () -> restService.resetPassword(USER_ID, USER_CTX));
+        assertThrows(UnauthorizedException.class, () -> restService.resetPassword(USER_ID, GUEST_CTX));
     }
 
     @Test

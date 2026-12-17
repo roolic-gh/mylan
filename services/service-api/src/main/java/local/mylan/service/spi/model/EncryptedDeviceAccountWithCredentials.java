@@ -40,12 +40,16 @@ public class EncryptedDeviceAccountWithCredentials extends DeviceAccount impleme
 
     @Override
     public String getPassword() {
+        final var encrypted = super.getPassword();
+        if (encrypted == null) {
+            return null;
+        }
         if (lockable) {
             final var encKey = super.getKey();
             final var key = encKey == null || keyKey == null ? null : decryptor.decrypt(encKey, keyKey);
-            return key == null ? null : decryptor.decrypt(super.getPassword(), key);
+            return key == null ? null : decryptor.decrypt(encrypted, key);
         }
-        return decryptor.decrypt(super.getPassword(), null);
+        return decryptor.decrypt(encrypted, null);
     }
 
     @Override
@@ -66,9 +70,13 @@ public class EncryptedDeviceAccountWithCredentials extends DeviceAccount impleme
     @Override
     public void unlock(final String key) {
         if (lockable) {
+            final var encrypted = super.getPassword();
+            if(encrypted == null){
+                return;
+            }
             try {
                 // validate no exception will occur on getPassword()
-                decryptor.decrypt(super.getPassword(), key);
+                decryptor.decrypt(encrypted, key);
                 keyKey = Long.toHexString(RANDOM.nextLong());
                 super.setKey(encryptor.encrypt(key, keyKey));
                 super.setLockState(DeviceAccountLockState.UNLOCKED);
@@ -85,6 +93,14 @@ public class EncryptedDeviceAccountWithCredentials extends DeviceAccount impleme
             super.setKey(null);
             super.setLockState(DeviceAccountLockState.LOCKED);
         }
+    }
+
+    @Override
+    public void reset() {
+        if (lockable) {
+            super.setLockState(DeviceAccountLockState.LOCKED);
+        }
+        setPassword(null);
     }
 
     @FunctionalInterface

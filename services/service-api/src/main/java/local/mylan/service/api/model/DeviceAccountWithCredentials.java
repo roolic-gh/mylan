@@ -36,4 +36,6 @@ public interface DeviceAccountWithCredentials extends HavingCredentials {
     DeviceAccountState getState();
 
     void setState (DeviceAccountState state);
+
+    void reset();
 }

@@ -59,6 +59,8 @@ public interface NavResourceService {
 
     void removeAccount(Integer userId, Integer accountId);
 
+    void resetUserAccounts(Integer userId);
+
     List<NavResourceShare> getAllSharedResources();
 
     List<NavResourceShare> getSharedResources(Integer userId);

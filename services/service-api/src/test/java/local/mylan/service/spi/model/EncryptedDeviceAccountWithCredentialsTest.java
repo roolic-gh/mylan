@@ -73,6 +73,14 @@ class EncryptedDeviceAccountWithCredentialsTest {
         assertAccount(acc, DeviceAccountLockState.UNLOCKED, PASSWORD);
         acc.lock();
         assertAccount(acc, DeviceAccountLockState.LOCKED, null);
+
+        // on reset status is locked and password is null, unlock no longer works
+        acc.unlock(KEY);
+        assertAccount(acc, DeviceAccountLockState.UNLOCKED, PASSWORD);
+        acc.reset();
+        assertAccount(acc, DeviceAccountLockState.LOCKED, null);
+        acc.unlock(KEY);
+        assertAccount(acc, DeviceAccountLockState.LOCKED, null);
     }
 
     @Test
@@ -86,6 +94,10 @@ class EncryptedDeviceAccountWithCredentialsTest {
         assertAccount(acc, DeviceAccountLockState.HAS_NO_LOCK, PASSWORD);
         acc.lock();
         assertAccount(acc, DeviceAccountLockState.HAS_NO_LOCK, PASSWORD);
+
+        // password is null on reset
+        acc.reset();
+        assertAccount(acc, DeviceAccountLockState.HAS_NO_LOCK, null);
     }
 
     private static void assertAccount(final DeviceAccountWithCredentials acc,

@@ -29,6 +29,7 @@ public interface Queries {
     String GET_ALL_DEVICES = "get-all-devices";
     String GET_LOCAL_ACCOUNT = "get-local-account";
     String GET_USER_ACCOUNTS = "get-user-accounts";
+    String RESET_USER_ACCOUNTS = "reset-user-accounts";
     String GET_ALL_ACCOUNTS = "get-all-accounts";
     String GET_ALL_SHARED_RESOURCES = "get-all-shared-resources";
     String GET_LOCAL_SHARED_RESOURCES = "get-local-shared-resources";

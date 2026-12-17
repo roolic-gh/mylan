@@ -17,6 +17,7 @@ package local.mylan.service.rest.spi;
 
 import java.util.List;
 import java.util.Objects;
+import local.mylan.service.api.NavResourceService;
 import local.mylan.service.api.UserService;
 import local.mylan.service.api.exceptions.NoDataException;
 import local.mylan.service.api.exceptions.UnauthenticatedException;
@@ -32,10 +33,14 @@ import local.mylan.transport.api.UserContext;
 
 public final class DefaultUserRestService implements UserRestService {
     private final UserService service;
+    private final NavResourceService navResourceService;
     private final SessionManager sessionMgr;
 
-    public DefaultUserRestService(final UserService service, final SessionManager sessionMgr) {
+    public DefaultUserRestService(final UserService service, final NavResourceService navResourceService,
+        final SessionManager sessionMgr) {
+
         this.service = service;
+        this.navResourceService = navResourceService;
         this.sessionMgr = sessionMgr;
     }
 
@@ -63,6 +68,7 @@ public final class DefaultUserRestService implements UserRestService {
             throw new UnauthorizedException("Password reset action is only allowed to administrator.");
         }
         service.resetUserPassword(userId);
+        navResourceService.resetUserAccounts(userId);
         sessionMgr.closeUserSessions(userId);
     }
 

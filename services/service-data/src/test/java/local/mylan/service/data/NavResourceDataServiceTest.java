@@ -43,6 +43,7 @@ import local.mylan.service.api.NavResourceService;
 import local.mylan.service.api.events.CrudOperation;
 import local.mylan.service.api.events.DeviceAccountCrudEvent;
 import local.mylan.service.api.events.DeviceCrudEvent;
+import local.mylan.service.api.events.UserAccountResetEvent;
 import local.mylan.service.api.events.UserBookmarkCrudEvent;
 import local.mylan.service.api.events.UserShareCrudEvent;
 import local.mylan.service.api.exceptions.DataCollisionException;
@@ -520,6 +521,19 @@ class NavResourceDataServiceTest {
 
     @Test
     @Order(24)
+    void resetUserAccounts() {
+        navResourceService.resetUserAccounts(userId2);
+        assertEquals(List.of(new UserAccountResetEvent(userId2)), notificationService.getEvents());
+
+        for (var accountId : List.of(account2.getAccountId(), account3.getAccountId())) {
+            final var accWithCreds = navResourceService.getAccountWithCredentials(accountId);
+            assertNotNull(accWithCreds);
+            assertNull(accWithCreds.getPassword());
+        }
+    }
+
+    @Test
+    @Order(25)
     void removeAccount() {
         final var accountId = account3.getAccountId();
         navResourceService.removeAccount(userId2, accountId);
