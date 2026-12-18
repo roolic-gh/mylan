@@ -39,11 +39,10 @@
     <!-- navbar -->
     <nav>
         <div class="nav-wrapper blue-grey darken-3">
-            <a href="#" onclick="app.dashboard()" class="left brand-logo">My<B>LAN</B></a>
+            <a href="#" onclick="app.home()" class="left brand-logo">My<B>LAN</B></a>
             <ul class="right">
-                <li id="dashboard-menu-item"><a href="#" onclick="app.dashboard()">Dashboard</a></li>
-                <li id="resources-menu-item"><a href="#" onclick="app.listResources()">Resources</a></li>
-                <li id="users-menu-item"><a href="#" onclick="app.listUsers()">Users</a></li>
+                <li id="dashboard-menu-item"><a href="#" onclick="app.home()">Browse</a></li>
+                <li id="resources-menu-item"><a href="#" onclick="app.manage()">Manage</a></li>
                 <li id="registered-menu-item">
                     <a href="#" class="dropdown-trigger column s1" data-target="user-dropdown" id="user-link">
                         <i class="left large material-icons">account_circle</i>
@@ -126,96 +125,7 @@
         </div>
     </div>
 
-    <!-- home -->
-
-    <template id="guest-dashboard-template">
-        <div id="all-shares"></div>
-    </template>
-
-    <template id="dashboard-template">
-        <ul id="dashboard-tabs" class="tabs">
-            <li class="tab"><a href="#all-shares">Shares</a></li>
-            <li class="tab"><a href="#user-bookmarks">Bookmars</a></li>
-            <li class="tab"><a href="#user-history">History</a></li>
-        </ul>
-        <div id="all-shares"></div>
-        <div id="user-bookmarks"></div>
-        <div id="user-history"></div>
-    </template>
-
-    <template id="all-shares-template">
-        <h2>Shared Resources</h2>
-        <table class="highlight">
-            <tbody></tbody>
-        </table>
-    </template>
-
-    <template id="user-bookmarks-template">
-        <h2>Bookmarks</h2>
-        <table class="highlight">
-            <tbody></tbody>
-        </table>
-    </template>
-
-    <template id="user-history-template">
-        <h2>History</h2>
-        <table class="highlight">
-            <tbody></tbody>
-        </table>
-    </template>
-
-    <!-- resources -->
-
-    <template id="resources-tabs-template">
-        <ul id="resources-tabs" class="tabs">
-            <li class="tab"><a href="#resources-devices">Devices</a></li>
-            <li class="tab"><a href="#resources-accounts">Accounts</a></li>
-            <li class="tab"><a href="#resources-shares">Shares</a></li>
-        </ul>
-        <div id="resources-devices" class="col"></div>
-        <div id="resources-accounts"></div>
-        <div id="resources-shares"></div>
-    </template>
-
-    <template id="resources-devices-template">
-        <h2>Devices</h2>
-        <div class="fixed-action-btn">
-            <a class="btn-floating btn-large" href="#" onClick="app.startDiscovery()"><i
-                    class="material-icons">cloud_sync</i> Rescan the LAN</a>
-        </div>
-        <table class="highlight">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Hostname</th>
-                    <th>IP Address(es)</th>
-                    <th>Protocol</th>
-                    <th>State</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </template>
-
-    <template id="resources-accounts-template">
-        <h2>Device Accounts</h2>
-        <div class="fixed-action-btn">
-            <a class="btn-floating btn-large" href="#" onclick="app.editAccount()"><i
-                    class="material-icons">person_add_alt</i></a>
-        </div>
-        <table class="highlight">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Username @ Device</th>
-                    <th>Lock State</th>
-                    <th>Check Status</th>
-                    <th>&nbsp</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </template>
+    <!-- management -->
 
     <div id="account-modal" class="modal">
         <div class="modal-content">
@@ -307,23 +217,6 @@
         </div>
     </div>
 
-    <template id="resources-shares-template">
-        <h2>Shared Resources</h2>
-        <table class="highlight">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Name</th>
-                    <th>Account</th>
-                    <th>Path</th>
-                    <th>Scope</th>
-                    <th>&nbsp</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </template>
-
     <div id="bookmark-modal" class="modal">
         <div class="modal-content">
             <h4 id="bookmark-modal-header">Share Resource</h4>
@@ -356,26 +249,7 @@
     </div>
 
     <!-- users -->
-    <template id="user-list-template">
-        <h2>Users</h2>
-        <div class="fixed-action-btn">
-            <a class="btn-floating btn-large" href="#" onclick="app.addUser()"><i
-                    class="material-icons">person_add</i></a>
-        </div>
-        <table class="highlight">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Username</th>
-                    <th>Display Name</th>
-                    <th>Role</th>
-                    <th>Status</th>
-                    <th>&nbsp;</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </template>
+
     <div id="new-user-modal" class="modal">
         <div class="modal-content">
             <h4>New User</h4>

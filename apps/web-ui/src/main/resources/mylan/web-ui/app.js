@@ -29,7 +29,7 @@ export class App {
     nav = null;
 
     constructor(selfContext, restContext, sseContext, streamContext) {
-        this.ui = new MaterialUi(selfContext);
+        this.ui = new MaterialUi();
         this.client = new Client(restContext);
         this.user = new User();
         this.sse = new SseHandler(sseContext);
@@ -62,6 +62,14 @@ export class App {
         this.client.signOut((response) => report("Server session terminated."));
         this.setUserAndToken({ userId: null }, null);
         this.refresh();
+    }
+
+    isUserGuest() {
+        return !this.user || this.user.isGuest;
+    }
+
+    isUserAdmin() {
+        return this.user && this.user.isAdmin;
     }
 
     setUserAndToken(user, token) {
@@ -101,67 +109,72 @@ export class App {
     }
 
     refresh() {
-        const isGuest = !this.user || this.user.isGuest;
-        const isAdmin = this.user && this.user.isAdmin;
         const navId = getNav();
-        if (isAdmin && "users" === navId) {
-            this.listUsers();
-        } else if (!isGuest && navId.startsWith("resources")) {
-            this.listResources(navId);
-        } else if (!isGuest && navId.startsWith("dashboard-")) {
-            this.dashboard(navId.substring(10));
+        if (navId.startsWith("home")) {
+            this.home(navId);
+        } else if (!this.isUserGuest() && navId.startsWith("manage")) {
+            this.manage(navId);
         } else if (navId.startsWith("browse-")) {
             const subs = navId.substring(7).split("/");
             const path = "/" + (subs.length > 2 ? subs.slice(2).join("/") : "");
-            console.log("is Guest" + isGuest);
-            if (!isGuest && subs[0] === "account") {
-                this.browseAccount(subs[1], path);
-            } else if (subs[0] === "share") {
-                this.browseShare(subs[1], path);
-            } else if (subs[0] === "bookmark") {
-                this.browseBookmark(subs[1], path);
-            } else {
-                this.dashboard()
-            }
+            this.browse(subs[0], subs[1], path);
         } else {
-            this.dashboard();
+            this.home();
         }
     }
 
-    dashboard(navId) {
-        this.ui.drawDashboard(navId, (id) => this.listDashboard(id));
+    home(navId) {
+        this.ui.homeTabs(this, navId);
     }
 
-    listDashboard(navId) {
-        setNav("dashboard-" + navId);
-        if (navId === "user-bookmarks") {
+    homeTab(navId) {
+        setNav(navId);
+        if (navId === "home-bookmarks") {
             this.client.getBookmarkList((bookmarks) => this.ui.drawBookmarkList(bookmarks, this));
-        } else if (navId === "user-history") {
+        } else if (navId === "home-history") {
             // TODO HISTORY
             console.log("History");
         } else {
-            this.client.getShareList((shares) => this.ui.drawAllShares(shares, this));
+            this.client.getShareList((shares) => this.ui.drawShareList(shares, this));
         }
     }
 
-    listResources(navId) {
-        this.ui.drawResourcesTabs(navId, (id) => this.listResource(id));
+    manage(navId) {
+        if (this.isUserGuest()) {
+            this.home();
+        } else {
+            this.ui.manageTabs(this, navId);
+        }
     }
 
-    listResource(navId) {
+    manageTab(navId) {
         setNav(navId)
-        if (navId == "resources-shares") {
-            this.client.getUserShareList((shares) => this.ui.drawResourceShareList(shares, this));
-        } else if (navId == "resources-accounts") {
+        if (navId === "manage-accounts") {
             if (!this.ui.devices) {
                 this.client.getDeviceList((devices) => this.ui.setDeviceSelectors(devices));
             }
-            this.client.getAccountList((accounts) => this.ui.drawResourceAccountList(accounts, this));
+            this.client.getAccountList((accounts) => this.ui.drawAccountList(accounts, this));
+        } else if (navId === "manage-shares") {
+            this.client.getUserShareList((shares) => this.ui.drawResShareList(shares, this));
+        } else if (navId === "manage-users" && this.isUserAdmin()) {
+            this.client.getUserList((users) => this.ui.drawUserList(users, this));
         } else {
             this.client.getDeviceList((devices) => {
                 this.ui.setDeviceSelectors(devices);
-                this.ui.drawResourceDevicesList(devices, this);
+                this.ui.drawDevicesList(devices, this);
             });
+        }
+    }
+
+    browse(by, id, path) {
+        if (by === "account" && !this.isUserGuest()) {
+            this.browseAccount(id, path);
+        } else if (by === "share") {
+            this.browseShare(id, path);
+        } else if (by === "bookmark") {
+            this.browseBookmark(id, path);
+        } else {
+            this.home()
         }
     }
 
@@ -274,11 +287,6 @@ export class App {
 
     refreshDir(sortBy, toggleSortDirection) {
         this.ui.reDrawDir(sortBy, toggleSortDirection);
-    }
-
-    listUsers() {
-        setNav("users");
-        this.client.getUserList((users) => this.ui.drawUserList(users, this));
     }
 
     download(sourceId) {

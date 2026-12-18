@@ -17,19 +17,16 @@
 import { byId, nextId, report, reportError } from "./utils.js";
 
 export class MaterialUi {
-    selfContext = null;
     curUser = null;
     curModal = null;
     devices = null;
+    homeTab = null;
+    manageTab = null;
     navDir = null;
     navHelper = null;
     sortBy = "name";
     sortAsc = true;
     browseRefAction = null;
-
-    constructor(selfContext) {
-        this.selfContext = selfContext;
-    }
 
     init(app) {
         intiDropdDowns(document);
@@ -65,7 +62,6 @@ export class MaterialUi {
     applyUser(user) {
         this.curUser = user;
         setVisible("resources-menu-item", !user.isGuest);
-        setVisible("users-menu-item", user.isAdmin);
         setVisible("registered-menu-item", !user.isGuest);
         setVisible("login-menu-item", user.isGuest);
         byId("username").textContent = user.displayName;
@@ -107,15 +103,43 @@ export class MaterialUi {
         return { userId: this.curUser.id, displayName: byId('edit-displayname-input').value };
     }
 
-    drawResourcesTabs(navId, onTabShow) {
-        setContent(fromTemplate("resources-tabs-template"));
-        const tabs = M.Tabs.init(byId("resources-tabs"), { onShow: (elm) => onTabShow(elm.id) });
-        tabs.select(navId ? navId : "resources-devices");
+    homeTabs(app, curTab) {
+        if (app.isUserGuest()) {
+            setContent([div("home-shares")]);
+            app.homeTab("home-shares");
+        } else {
+            this.homeTab = curTab ? curTab : "home-shares";
+            const tabs = [
+                { id: "shares", label: "Shares" },
+                { id: "bookmarks", label: "Bookmarks" },
+                { id: "history", label: "History" }
+            ];
+            setTabs("home-", tabs, id => { this.homeTab = id; app.homeTab(id); }, this.homeTab);
+        }
     }
 
-    drawResourceDevicesList(devices, app) {
-        byId("resources-devices").replaceChildren(
-            tableContentFromTemplate("resources-devices-template", devices, deviceListRow));
+    manageTabs(app, curTab) {
+        const tabs = [
+            { id: "devices", label: "Devices" },
+            { id: "accounts", label: "Accounts" },
+            { id: "shares", label: "Shares" },
+            { id: "bookmarks", label: "Bookmarks" }
+        ];
+        this.manageTab = curTab ? curTab : "manage-devices";
+        if (app.isUserAdmin()) {
+            tabs.push({ id: "users", label: "Users" });
+        } else if (this.manageTab === "manage-users") {
+            this.manageTab = "manage-devices";
+        }
+        setTabs("manage-", tabs, id => { this.manageTab = id; app.manageTab(id); }, this.manageTab);
+    }
+
+    drawDevicesList(devices, app) {
+        setContent([
+            h2("Devices"),
+            fixedBtn("discovery-btn", "Start device discovery", "cloud_sync", () => app.startDiscovery()),
+            table(devices, deviceListRow, ["ID", "Hostname", "IP Address(es)", "Protocol", "State"])
+        ], "manage-devices");
     }
 
     setDeviceSelectors(devices) {
@@ -132,11 +156,12 @@ export class MaterialUi {
         M.FormSelect.init(deviceSelector, {});
     }
 
-    drawResourceAccountList(accounts, app) {
-        setContent(
-            tableContentFromTemplate("resources-accounts-template", accounts, (acc) => accountListRow(acc, app)),
-            "resources-accounts"
-        );
+    drawAccountList(accounts, app) {
+        setContent([
+            h2("Device Accounts"),
+            fixedBtn("new-account-btn", "Add new account", "person_add_alt", () => app.editAccount()),
+            table(accounts, (acc) => accountListRow(acc, app), ["ID", "Username @ Device", "Lock State", "Status", ""])
+        ], "manage-accounts");
     }
 
     updateAccountListItem(account, app) {
@@ -185,13 +210,22 @@ export class MaterialUi {
         };
     }
 
-    drawResourceShareList(shares, app) {
+    drawShareList(shares, app) {
         shares.sort(sorter(null, true));
-        this.browseRefAction = () => app.listResources("resources-shares");
-        setContent(
-            tableContentFromTemplate("resources-shares-template", shares, (share) => resourceShareListRow(share, app)),
-            "resources-shares"
-        );
+        this.browseRefAction = () => app.home("home-shares");
+        setContent([
+            h2("Shared Resources"),
+            table(shares, (share) => shareListRow(share, app, true))
+        ], "home-shares");
+    }
+
+    drawResShareList(shares, app) {
+        shares.sort(sorter(null, true));
+        this.browseRefAction = () => app.manage("manage-shares");
+        setContent([
+            h2("Shared Resources"),
+            table(shares, (share) => resourceShareListRow(share, app), ["ID", "Name", "Account", "Path", "Scope", ""]),
+        ], "manage-shares");
     }
 
     shareModal(share, fileId) {
@@ -224,10 +258,10 @@ export class MaterialUi {
 
     drawBookmarkList(bookmarks, app) {
         bookmarks.sort(sorter(null, true));
-        setContent(
-            tableContentFromTemplate("user-bookmarks-template", bookmarks,
-                (bookmark) => bookmarkListRow(bookmark, app, true)),
-            "user-bookmarks");
+        setContent([
+            h2("Bookmarks"),
+            table(bookmarks, (bookmark) => bookmarkListRow(bookmark, app, true))
+        ], "home-bookmarks");
     }
 
     bookmarkModal(bookmark, fileId) {
@@ -265,7 +299,11 @@ export class MaterialUi {
     }
 
     drawUserList(users, app) {
-        setContent(tableContentFromTemplate('user-list-template', users, (item) => userListRow(item, app)));
+        setContent([
+            h2("Users"),
+            fixedBtn("new-user-btn", "Add new user", "person_add", () => app.addUser()),
+            table(users, (user) => userListRow(user, app), ["ID", "Username", "Display Name", "Role", "Status", ""])
+        ], "manage-users");
     }
 
     updateUserListItem(user, app) {
@@ -291,26 +329,6 @@ export class MaterialUi {
             displayName: byId('new-displayname-input').value,
             admin: byId('new-isadmin-input').checked
         };
-    }
-
-    drawDashboard(navId, onTabShow) {
-        this.browseRefAction = () => app.dashboard(navId);
-        if (!this.curUser || this.curUser.isGuest) {
-            setContent(fromTemplate("guest-dashboard-template"));
-            onTabShow("all-shares");
-        } else {
-            setContent(fromTemplate("dashboard-template"));
-            const tabs = M.Tabs.init(byId("dashboard-tabs"), { onShow: (elm) => onTabShow(elm.id) });
-            tabs.select(navId ? navId : "all-shares");
-        }
-    }
-
-    drawAllShares(shares, app) {
-        shares.sort(sorter(null, true));
-        setContent(
-            tableContentFromTemplate("all-shares-template", shares, (share) => shareListRow(share, app, true)),
-            "all-shares"
-        );
     }
 
     drawDir(dir, helper) {
@@ -352,7 +370,7 @@ export class MaterialUi {
             M.FormSelect.init(selector, {});
             byId("dir-sort-dir-link").append(icon(this.sortAsc ? "arrow_upward" : "arrow_downward"));
         } else {
-            tables.push(elm("i", "Directory is empty"));
+            tables.push(elmWithIcon("i", "Directory is empty"));
         }
         setContent(tables, "nav-dir-tables");
     }
@@ -392,6 +410,24 @@ function intiDropdDowns(source) {
     M.Dropdown.init(source.querySelectorAll(".dropdown-trigger"), {
         coverTrigger: false, constrainWidth: false, alignment: "right"
     });
+}
+
+function intiTooltiped(source) {
+    M.Tooltip.init(source.querySelectorAll(".tooltiped"), { position: "top" });
+}
+
+function setTabs(prefix, tabDefs, onSelect, curTab) {
+    const tabsId = prefix + "tabs";
+    const tops = ul(tabsId, "tabs");
+    const content = [tops];
+    tabDefs.forEach(t => {
+        const id = prefix + t.id;
+        tops.append(li(a(t.label, null, null, "#" + id), "tab"));
+        content.push(div(id));
+    });
+    setContent(content);
+    const tabs = M.Tabs.init(byId(tabsId), { onShow: (elm) => onSelect(elm.id) });
+    tabs.select(curTab);
 }
 
 function userListRow(user, app) {
@@ -551,7 +587,7 @@ function navBreadcrumbs(refAction, path, helper) {
                 curPath += "/" + pathItem;
                 const linkPath = curPath;
                 bcs.push(curPath === path
-                    ? elm("span", pathItem, "navigate_next")
+                    ? elmWithIcon("span", pathItem, "navigate_next")
                     : a(pathItem, () => helper.goto(linkPath), "navigate_next")
                 );
             }
@@ -632,24 +668,28 @@ function sorter(sortBy, asc) {
         : (a, b) => b.name.localeCompare(a.name);
 }
 
-function table(items, rowBuilder, classes) {
+function table(items, rowBuilder, headers) {
     const table = document.createElement("table");
+    if (headers) {
+        table.append(thead(headers));
+    }
     const tbody = document.createElement("tbody");
     items.forEach(item => tbody.append(rowBuilder(item)));
     table.append(tbody);
-    addClasses(table, classes);
+    addClasses(table, "highlight");
     return table;
+}
+
+function thead(headers) {
+    const thead = document.createElement("thead");
+    const row = document.createElement("tr");
+    appendChildren(row, headers.map(h => elmWithContent("th", h)))
+    thead.append(row);
+    return thead;
 }
 
 function fromTemplate(templateId) {
     return byId(templateId).content.cloneNode(true);
-}
-
-function tableContentFromTemplate(templateId, items, rowBuilder) {
-    const fragment = fromTemplate(templateId);
-    const tbody = fragment.querySelector("tbody");
-    items.forEach(item => tbody.append(rowBuilder(item)));
-    return fragment;
 }
 
 function actionTd(id, actions, buttons) {
@@ -670,15 +710,15 @@ function actionDropDown(id, actions) {
     }
     const trigger = a(null, null, "more_vert", null, ["dropdown-trigger"]);
     trigger.setAttribute("data-target", id);
-    const dropdown = document.createElement('ul');
-    dropdown.classList.add("dropdown-content");
-    dropdown.id = id;
-    actions.forEach(a => {
-        const li = document.createElement('li');
-        li.append(a);
-        dropdown.append(li);
-    });
+    const dropdown = ul(id, "dropdown-content", actions.map(a => li(a)));
     return [trigger, dropdown];
+}
+
+function fixedBtn(id, tooltip, iconId, action) {
+    //todo tooltip
+    const btn = a("", action, iconId, null, ["btn-floating", "btn-large", "tooltiped"]);
+    btn.setAttribute("data-tooltip", tooltip);
+    return div(id, "fixed-action-btn", [btn]);
 }
 
 function enumerateDirFiles(dir) {
@@ -693,17 +733,15 @@ function enumerateDirFiles(dir) {
 }
 
 function tr(id) {
-    const tr = document.createElement('tr');
-    tr.id = id;
-    return tr;
+    return elmx("tr", id);
 }
 
 function td(text, iconId, classes) {
-    return elm('td', text, iconId, classes);
+    return elmWithIcon('td', text, iconId, classes);
 }
 
 function a(text, onclick, iconId, href, classes) {
-    const a = elm('a', text, iconId);
+    const a = elmWithIcon('a', text, iconId);
     if (onclick) {
         a.onclick = onclick;
     }
@@ -712,7 +750,41 @@ function a(text, onclick, iconId, href, classes) {
     return a;
 }
 
-function elm(tag, inner, iconId, classes) {
+function ul(id, classes, items) {
+    const ul = elmx("ul", id, classes);
+    appendChildren(ul, items);
+    return ul;
+}
+
+function h2(text) {
+    return elmWithContent("h2", text);
+}
+
+function li(inner, classes) {
+    return elmWithContent("li", inner, classes);
+}
+
+function div(id, classes, children) {
+    const div = elmx("div", id, classes);
+    appendChildren(div, children);
+    return div;
+}
+
+function elmx(tag, id, classes) {
+    const elm = document.createElement(tag);
+    elm.id = id;
+    addClasses(elm, classes);
+    return elm;
+}
+
+function elmWithContent(tag, inner, classes) {
+    const elm = document.createElement(tag);
+    elm.append(inner);
+    addClasses(elm, classes);
+    return elm;
+}
+
+function elmWithIcon(tag, inner, iconId, classes) {
     const elm = document.createElement(tag);
     if (iconId) {
         elm.append(icon(iconId));
@@ -734,6 +806,12 @@ function addClasses(elm, classes) {
     }
 }
 
+function appendChildren(elm, children) {
+    if (children) {
+        children.forEach(c => elm.append(c));
+    }
+}
+
 function icon(iconId, classes) {
     const icon = document.createElement("i");
     icon.append(iconId);
@@ -751,6 +829,7 @@ function setContent(newContent, containerId) {
         container.replaceChildren(newContent);
     }
     intiDropdDowns(container);
+    intiTooltiped(container);
 }
 
 function replaceById(elm) {
