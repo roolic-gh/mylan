@@ -20,12 +20,18 @@ td a .material-icons,
     /* font-size: 1em; */
 }
 
+#user-dropdown a .material-icons,
 .dropdown-content li a .material-icons {
+    font-size: 24px;
+    height: 24px;
+    line-height: 24px;
     margin-right: 10px;
+    vertical-align: middle;
+    display: inline-block;
 }
 
 td.actions {
-    width: 30%;
+    /* width: 30%; */
     text-align: right;
 }
 
@@ -42,6 +48,11 @@ td a,
 .tabs .tab a,
 #nav-dir-actions a {
     color: black;
+}
+
+#user-dropdown a {
+    color: black;
+    line-height: 50px;
 }
 
 .tabs .tab a:hover,

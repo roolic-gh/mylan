@@ -74,7 +74,7 @@ export class App {
 
     setUserAndToken(user, token) {
         this.user.reset(user);
-        this.ui.applyUser(this.user);
+        this.ui.applyUser(this.user, this);
         if (user.userId && token) {
             this.sse.setToken(token);
             document.cookie = "SID=" + token;
@@ -129,6 +129,7 @@ export class App {
 
     homeTab(navId) {
         setNav(navId);
+        this.ui.highlight("browse");
         if (navId === "home-bookmarks") {
             this.client.getBookmarkList((bookmarks) => this.ui.drawBookmarkList(bookmarks, this));
         } else if (navId === "home-history") {
@@ -149,13 +150,17 @@ export class App {
 
     manageTab(navId) {
         setNav(navId)
+        this.ui.highlight("manage");
         if (navId === "manage-accounts") {
             if (!this.ui.devices) {
+                // required for account modal
                 this.client.getDeviceList((devices) => this.ui.setDeviceSelectors(devices));
             }
             this.client.getAccountList((accounts) => this.ui.drawAccountList(accounts, this));
         } else if (navId === "manage-shares") {
-            this.client.getUserShareList((shares) => this.ui.drawResShareList(shares, this));
+            this.client.getUserShareList((shares) => this.ui.drawManageShareList(shares, this));
+        } else if (navId === "manage-bookmarks") {
+            this.client.getBookmarkList((bookmarks) => this.ui.drawManageBookmarkList(bookmarks, this));
         } else if (navId === "manage-users" && this.isUserAdmin()) {
             this.client.getUserList((users) => this.ui.drawUserList(users, this));
         } else {
@@ -299,7 +304,7 @@ export class App {
                 this.ui.newUserFromModal(),
                 (response) => {
                     this.ui.closeModal();
-                    this.listUsers();
+                    this.refresh();
                 });
         }
     }

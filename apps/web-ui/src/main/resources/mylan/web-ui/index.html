@@ -41,27 +41,25 @@
         <div class="nav-wrapper blue-grey darken-3">
             <a href="#" onclick="app.home()" class="left brand-logo">My<B>LAN</B></a>
             <ul class="right">
-                <li id="dashboard-menu-item"><a href="#" onclick="app.home()">Browse</a></li>
-                <li id="resources-menu-item"><a href="#" onclick="app.manage()">Manage</a></li>
-                <li id="registered-menu-item">
+                <li id="browse-menu-item"><a href="#" onclick="app.home()">Browse</a></li>
+                <li id="manage-menu-item" class="hide"><a href="#" onclick="app.manage()">Manage</a></li>
+                <li id="user-menu-item">
                     <a href="#" class="dropdown-trigger column s1" data-target="user-dropdown" id="user-link">
-                        <i class="left large material-icons">account_circle</i>
-                        <span id="username">username</span>
+                        <i id="user-icon" class="left large material-icons"></i>
+                        <span id="user-name"></span>
                         <i class="material-icons right">more_vert</i></a>
+
                 </li>
-                <li id="login-menu-item"><a href="#" onclick="app.login()">
-                        <i class="left large material-icons">login</i>Login</a></li>
             </ul>
             <div id="progress-bar" class="progress hide">
                 <div class="indeterminate"></div>
             </div>
         </div>
     </nav>
-    <ul id="user-dropdown" class="dropdown-content">
-        <li><a href="#" onclick="app.updatePassword()">Change password</a></li>
-        <li><a href="#" onclick="app.updateUserProfile()">Edit profile</a></li>
-        <li><a href="#" onclick="app.logout()">Logout</a></li>
-    </ul>
+    <ul id="user-dropdown" class="dropdown-content"></ul>
+
+    <!-- current user-->
+
     <div id="login-modal" class="modal">
         <div class="modal-content">
             <div class="row">
@@ -86,6 +84,7 @@
             <a href="#" class="modal-close btn-flat">Close</a>
         </div>
     </div>
+
     <div id="change-password-modal" class="modal">
         <div class="modal-content">
             <h4>Change Password</h4>
@@ -109,6 +108,7 @@
             <a href="#" class="modal-close btn-flat">Close</a>
         </div>
     </div>
+
     <div id="edit-profile-modal" class="modal">
         <div class="modal-content">
             <h4>Edit Profile</h4>
@@ -125,7 +125,7 @@
         </div>
     </div>
 
-    <!-- management -->
+    <!-- manage -->
 
     <div id="account-modal" class="modal">
         <div class="modal-content">
@@ -248,8 +248,6 @@
         </div>
     </div>
 
-    <!-- users -->
-
     <div id="new-user-modal" class="modal">
         <div class="modal-content">
             <h4>New User</h4>
@@ -276,16 +274,16 @@
         </div>
     </div>
 
-    <!-- nav directory -->
+    <!-- browse -->
+
     <template id="nav-dir-template">
         <div id="nav-dir-actions" class="right hide">
-            <i class="material-icons">sort</i>
+            <i class="material-icons tooltiped" data-tooltip="Sort">sort</i>
             <select id="dir-sortby-selector" onchange="app.refreshDir(this.value, false)">
                 <option value="name">By name</option>
                 <option value="size">By size</option>
                 <option value="modified">By update time</option>
             </select>
-            <label for="dir-sortby-selector">Sort</label>
             <a id="dir-sort-dir-link" href="#" onclick="app.refreshDir(null, true)"></a>
         </div>
         <h3>Files & Folders</h3>
@@ -295,6 +293,7 @@
 
     <!-- content -->
     <div class="container" id="content"></div>
+
 </body>
 
 </html>

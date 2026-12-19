@@ -38,6 +38,11 @@ export class MaterialUi {
         byId("unlock-key-input").onkeydown = (evt) => onEnterClickButton(evt, "unlock-button");
     }
 
+    highlight(menuItem) {
+        setActive("browse-menu-item", menuItem === "browse");
+        setActive("manage-menu-item", menuItem === "manage");
+    }
+
     loginModal() {
         if (!this.curModal) {
             this.clearCreds();
@@ -59,12 +64,21 @@ export class MaterialUi {
         byId('rememberme-input').checked = false;
     }
 
-    applyUser(user) {
+    applyUser(user, app) {
+        // todo dont store user here
         this.curUser = user;
-        setVisible("resources-menu-item", !user.isGuest);
-        setVisible("registered-menu-item", !user.isGuest);
-        setVisible("login-menu-item", user.isGuest);
-        byId("username").textContent = user.displayName;
+
+        if (user.isGuest) {
+            byId("user-dropdown").replaceChildren(a("Login", () => app.login(), "login"));
+        } else {
+            byId("user-dropdown").replaceChildren(
+                a("Edit Profile", () => app.updateUserProfile(), "manage_accounts"),
+                a("Change Password", () => app.updatePassword(), "password"),
+                a("Logout", () => app.logout(), "logout"));
+        }
+        setVisible("manage-menu-item", !user.isGuest);
+        byId("user-icon").innerHTML = user.isGuest ? "help_outline" : "account_circle";
+        byId("user-name").textContent = user.isGuest ? "Guest" : user.displayName;
 
         this.closeModal();
         this.clearCreds();
@@ -108,13 +122,12 @@ export class MaterialUi {
             setContent([div("home-shares")]);
             app.homeTab("home-shares");
         } else {
-            this.homeTab = curTab ? curTab : "home-shares";
             const tabs = [
                 { id: "shares", label: "Shares" },
                 { id: "bookmarks", label: "Bookmarks" },
                 { id: "history", label: "History" }
             ];
-            setTabs("home-", tabs, id => { this.homeTab = id; app.homeTab(id); }, this.homeTab);
+            setTabs("home-", tabs, id => { this.homeTab = id; app.homeTab(id); }, curTab ? curTab : this.homeTab);
         }
     }
 
@@ -125,20 +138,22 @@ export class MaterialUi {
             { id: "shares", label: "Shares" },
             { id: "bookmarks", label: "Bookmarks" }
         ];
-        this.manageTab = curTab ? curTab : "manage-devices";
         if (app.isUserAdmin()) {
             tabs.push({ id: "users", label: "Users" });
         } else if (this.manageTab === "manage-users") {
             this.manageTab = "manage-devices";
         }
-        setTabs("manage-", tabs, id => { this.manageTab = id; app.manageTab(id); }, this.manageTab);
+        setTabs("manage-", tabs, id => { this.manageTab = id; app.manageTab(id); }, curTab ? curTab : this.manageTab);
     }
 
     drawDevicesList(devices, app) {
+        const content = devices && devices.length > 0
+            ? table(devices, deviceListRow, ["ID", "Hostname", "IP Address(es)", "Protocol", "State"])
+            : elmWithContent("No suitable devices found. Try running discovery then refresh the page.");
         setContent([
             h2("Devices"),
             fixedBtn("discovery-btn", "Start device discovery", "cloud_sync", () => app.startDiscovery()),
-            table(devices, deviceListRow, ["ID", "Hostname", "IP Address(es)", "Protocol", "State"])
+            content
         ], "manage-devices");
     }
 
@@ -157,10 +172,13 @@ export class MaterialUi {
     }
 
     drawAccountList(accounts, app) {
+        const content = accounts && accounts.length > 0
+            ? table(accounts, (acc) => accountListRow(acc, app), ["ID", "Username @ Device", "Lock State", "Status", ""])
+            : elmWithContent("i", "You have no device accounts to manage. Add one.");
         setContent([
             h2("Device Accounts"),
             fixedBtn("new-account-btn", "Add new account", "person_add_alt", () => app.editAccount()),
-            table(accounts, (acc) => accountListRow(acc, app), ["ID", "Username @ Device", "Lock State", "Status", ""])
+            content
         ], "manage-accounts");
     }
 
@@ -174,7 +192,9 @@ export class MaterialUi {
 
     accountModal(account) {
         byId("account-id-input").value = account ? account.accountId : "";
-        byId("account-device-input").value = account ? account.deviceId : "";
+        const deviceSelector = byId("account-device-input");
+        deviceSelector.value = account ? account.deviceId : "";
+        M.FormSelect.init(deviceSelector, {});
         byId("account-username-input").value = account ? account.username : "";
         byId("account-password-input").value = "";
         byId("account-key-input").value = "";
@@ -211,21 +231,21 @@ export class MaterialUi {
     }
 
     drawShareList(shares, app) {
-        shares.sort(sorter(null, true));
         this.browseRefAction = () => app.home("home-shares");
-        setContent([
-            h2("Shared Resources"),
-            table(shares, (share) => shareListRow(share, app, true))
-        ], "home-shares");
+        shares.sort(sorter(null, true));
+        const content = shares.length > 0
+            ? table(shares, (share) => shareListRow(share, app, true))
+            : elmWithContent("i", "No shared resources available for browsing.");
+        setContent([h2("Shared Resources"), content], "home-shares");
     }
 
-    drawResShareList(shares, app) {
-        shares.sort(sorter(null, true));
+    drawManageShareList(shares, app) {
         this.browseRefAction = () => app.manage("manage-shares");
-        setContent([
-            h2("Shared Resources"),
-            table(shares, (share) => resourceShareListRow(share, app), ["ID", "Name", "Account", "Path", "Scope", ""]),
-        ], "manage-shares");
+        shares.sort(sorter(null, true));
+        const content = shares.length > 0
+            ? table(shares, (share) => manageShareListRow(share, app), ["ID", "Name", "Account", "Path", "Scope", ""])
+            : elmWithContent("i", "You have no shared resources to manage.");
+        setContent([h2("Shared Resources"), content], "manage-shares");
     }
 
     shareModal(share, fileId) {
@@ -257,11 +277,21 @@ export class MaterialUi {
     }
 
     drawBookmarkList(bookmarks, app) {
+        this.refAction = () => app.home("home-bookmarks");
         bookmarks.sort(sorter(null, true));
-        setContent([
-            h2("Bookmarks"),
-            table(bookmarks, (bookmark) => bookmarkListRow(bookmark, app, true))
-        ], "home-bookmarks");
+        const content = bookmarks.length > 0
+            ? table(bookmarks, (bookmark) => bookmarkListRow(bookmark, app))
+            : elmWithContent("i", "You have no bookmarks to browse.");
+        setContent([h2("Bookmarks"), content], "home-bookmarks");
+    }
+
+    drawManageBookmarkList(bookmarks, app) {
+        this.refAction = () => app.manage("manage-bookmarks");
+        bookmarks.sort(sorter(null, true));
+        const content = bookmarks.length > 0
+            ? table(bookmarks, (bookmark) => manageBookmarkListRow(bookmark, app), ["ID", "Name", "Reference", "Path", ""])
+            : elmWithContent("i", "You have no bookmarks to manage.");
+        setContent([h2("Bookmarks"), content], "manage-bookmarks");
     }
 
     bookmarkModal(bookmark, fileId) {
@@ -332,6 +362,7 @@ export class MaterialUi {
     }
 
     drawDir(dir, helper) {
+        this.highlight("browse");
         this.navDir = enumerateDirFiles(dir);
         this.navHelper = helper;
         this.drawDirDetails(dir, helper);
@@ -354,25 +385,25 @@ export class MaterialUi {
         setContent(
             navBreadcrumbs(this.browseRefAction ? this.browseRefAction : helper.defaultBackToListAction(), dir.path, helper),
             "nav-dir-breadcrumbs");
-        const tables = [];
+        const content = [];
         if (dir.subDirs && dir.subDirs.length > 0) {
             dir.subDirs.sort(sorter("name", this.sortAsc));
-            tables.push(table(dir.subDirs, d => navSubdirRow(d, helper), ["highlight"]));
+            content.push(table(dir.subDirs, d => navSubdirRow(d, helper)));
         }
         if (dir.files && dir.files.length > 0) {
             dir.files.sort(sorter(this.sortBy, this.sortAsc));
-            tables.push(table(dir.files, f => navFileRow(f, helper), ["highlight"]));
+            content.push(table(dir.files, f => navFileRow(f, helper)));
         }
-        if (tables.length > 0) {
+        if (content.length > 0) {
             setVisible("nav-dir-actions", true);
             const selector = byId("dir-sortby-selector");
             selector.value = this.sortBy;
             M.FormSelect.init(selector, {});
             byId("dir-sort-dir-link").append(icon(this.sortAsc ? "arrow_upward" : "arrow_downward"));
         } else {
-            tables.push(elmWithIcon("i", "Directory is empty"));
+            content.push(elmWithContent("i", "Directory is empty"));
         }
-        setContent(tables, "nav-dir-tables");
+        setContent(content, "nav-dir-tables");
     }
 
     updateFileAndRefreshDir(fileId, propName, propValue) {
@@ -427,7 +458,7 @@ function setTabs(prefix, tabDefs, onSelect, curTab) {
     });
     setContent(content);
     const tabs = M.Tabs.init(byId(tabsId), { onShow: (elm) => onSelect(elm.id) });
-    tabs.select(curTab);
+    tabs.select(curTab ? curTab : prefix + tabDefs[0].id);
 }
 
 function userListRow(user, app) {
@@ -511,55 +542,79 @@ function shareListRow(share, app) {
     if (share.file) {
         // TODO file icon and actions depending on type
         row.append(td(name, "file_present"));
-        // actions.push(a("Download", () => app.executeByShare(share.shareId, ""), "download"))
     } else {
         row.append(td(a(name, () => app.browseShare(share.shareId, ""), "folder_special")));
-        actions.push(a("Browse", () => app.browseShare(share.shareId, ""), "outbound"));
     }
-    if (share.accountId) {
-        actions.push(
-            a("Edit", () => app.editShare(share), "edit"),
-            a("Delete", () => app.deleteShare(share.shareId), "delete"));
-    }
-    row.append(actionTd("act-share-" + share.shareId, actions));
+    row.append(actionTd("act-share-" + share.shareId, shareActions(share, app)));
     return row;
 }
 
-function resourceShareListRow(share, app) {
+function manageShareListRow(share, app) {
     const row = tr("tr-res-share-" + share.shareId);
-    const actions = [];
-    if (!share.file) {
-        actions.push(a("Browse", () => app.browseShare(share.shareId), "outbound"));
-    }
-    actions.push(
-        a("Edit", () => app.editShare(share), "edit"),
-        a("Delete", () => app.deleteShare(share.shareId), "delete"));
     row.append(
         td(share.shareId),
         td(share.name, share.file ? "star" : "folder_special"),
         td(share.accountUsername + " @ " + share.deviceIdentifier, "account_box"),
         td(share.path),
         td(share.shareType),
-        actionTd("act-res-share-" + share.shareId, actions)
+        actionTd("act-res-share-" + share.shareId, shareActions(share, app))
     );
     return row;
 }
 
+function shareActions(share, app) {
+    const actions = [];
+    if (share.file) {
+        // TODO
+    } else {
+        actions.push(a("Browse", () => app.browseShare(share.shareId), "outbound"));
+    }
+    if (share.accountId) {
+        actions.push(
+            a("Edit", () => app.editShare(share), "edit"),
+            a("Delete", () => app.deleteShare(share.shareId), "delete"));
+    }
+    return actions;
+}
+
 function bookmarkListRow(bookmark, app) {
     const row = tr("tr-bkm-" + bookmark.bookmarkId);
-    const actions = [];
     if (bookmark.file) {
         // TODO file icon and actions depending on type
         row.append(td(extName(bookmark), "bookmark"));
     } else {
         row.append(td(a(extName(bookmark), () => app.browseBookmark(bookmark.bookmarkId), "bookmark")));
     }
+    row.append(actionTd("act-bkm-" + bookmark.bookmarkId, bookmarkActions(bookmark, app)))
+    return row;
+}
+
+function manageBookmarkListRow(bookmark, app) {
+    const row = tr("tr-mg-bkm-" + bookmark.bookmarkId);
+    row.append(
+        td(bookmark.bookmarkId),
+        td(bookmark.name, bookmark.file ? "bookmark_outline" : "bookmark"),
+        bookmark.accountId
+            ? td(bookmark.accountUsername + " @ " + bookmark.deviceIdentifier, "account_box")
+            : td(bookmark.shareName + " @ " + bookmark.deviceIdentifier, "folder_special"),
+        td(bookmark.path),
+        actionTd("act-mg-bkm-" + bookmark.bookmarkId, bookmarkActions(bookmark, app))
+    );
+    return row;
+}
+
+function bookmarkActions(bookmark, app) {
+    const actions = [];
+    if (bookmark.file) {
+        // TODO add file actions
+    } else {
+        actions.push(a("Browse", () => app.browseBookmark(bookmark.bookmarkId), "outbound"));
+    }
     actions.push(
         a("Edit", () => app.editBookmark(bookmark), "edit"),
         a("Delete", () => app.deleteBookmark(bookmark.bookmarkId), "delete")
     );
-    row.append(actionTd("act-bkm-" + bookmark.bookmarkId, actions))
-    return row;
+    return actions;
 }
 
 function navBreadcrumbs(refAction, path, helper) {
@@ -840,11 +895,19 @@ function replaceById(elm) {
     }
 }
 
-function setVisible(id, visible) {
-    if (visible) {
-        byId(id).classList.remove("hide");
+function setVisible(id, isVisible) {
+    addRemoveClass(id, "hide", !isVisible);
+}
+
+function setActive(id, isActive) {
+    addRemoveClass(id, "active", isActive);
+}
+
+function addRemoveClass(id, cls, condition) {
+    if (condition) {
+        byId(id).classList.add(cls);
     } else {
-        byId(id).classList.add("hide");
+        byId(id).classList.remove(cls);
     }
 }
 
