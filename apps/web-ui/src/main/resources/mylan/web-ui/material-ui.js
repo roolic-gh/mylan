@@ -17,7 +17,6 @@
 import { byId, nextId, report, reportError } from "./utils.js";
 
 export class MaterialUi {
-    curUser = null;
     curModal = null;
     devices = null;
     homeTab = null;
@@ -65,9 +64,6 @@ export class MaterialUi {
     }
 
     applyUser(user, app) {
-        // todo dont store user here
-        this.curUser = user;
-
         if (user.isGuest) {
             byId("user-dropdown").replaceChildren(a("Login", () => app.login(), "login"));
         } else {
@@ -103,18 +99,18 @@ export class MaterialUi {
             reportError("Repeat password missmatch.")
             return null;
         }
-        return { userId: this.curUser.id, oldPassword: oldPass, newPassword: newPass };
+        return { oldPassword: oldPass, newPassword: newPass };
     }
 
-    updateUserProfileModal() {
+    userProfileModal(user) {
         if (!this.curModal) {
-            byId("edit-displayname-input").value = this.curUser.displayName;
+            byId("edit-displayname-input").value = user.displayName;
         }
         return !this.openModal('edit-profile-modal');
     }
 
     userProfileFromModal() {
-        return { userId: this.curUser.id, displayName: byId('edit-displayname-input').value };
+        return { displayName: byId('edit-displayname-input').value };
     }
 
     homeTabs(app, curTab) {

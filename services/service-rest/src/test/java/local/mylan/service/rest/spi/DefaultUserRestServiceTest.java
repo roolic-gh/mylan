@@ -28,9 +28,13 @@ import java.util.Optional;
 import local.mylan.service.api.NavResourceService;
 import local.mylan.service.api.UserService;
 import local.mylan.service.api.exceptions.NoDataException;
+import local.mylan.service.api.exceptions.UnauthenticatedException;
 import local.mylan.service.api.exceptions.UnauthorizedException;
 import local.mylan.service.api.model.User;
+import local.mylan.service.api.model.UserCredentials;
 import local.mylan.service.api.model.UserStatus;
+import local.mylan.service.rest.api.ChangePassword;
+import local.mylan.service.rest.api.UserAuthResult;
 import local.mylan.service.rest.api.UserRestService;
 import local.mylan.transport.api.SessionManager;
 import local.mylan.transport.api.UserContext;
@@ -58,6 +62,8 @@ class DefaultUserRestServiceTest {
     private static final UserContext USER2_CTX = new DefaultUserContext(USER2, "u2", "192.168.1.103");
     private static final List<User> USER_LIST = List.of(USER, USER2);
     private static final List<User> USER_LIST_ADM = List.of(ADMIN, USER, USER2);
+    private static final String OLD_PASSWORD = "old-password";
+    private static final String NEW_PASSWORD = "new-password";
 
     @Mock
     UserService userService;
@@ -75,7 +81,17 @@ class DefaultUserRestServiceTest {
 
     @Test
     void signIn() {
-        // TODO add test
+        final var persist = true;
+        final var creds1 = new UserCredentials("x", "y");
+        final var creds2 = new UserCredentials("x", "z");
+        doReturn(Optional.of(USER)).when(userService).getUserByCredentials(creds1);
+        doReturn(Optional.empty()).when(userService).getUserByCredentials(creds2);
+        doReturn(true).when(userService).userMustChangePassword(USER_ID);
+        doReturn(USER_CTX).when(sessionMgr).getOrCreateSession(USER, GUEST_CTX.ipAddress(), persist);
+
+        final var expected = new UserAuthResult(USER, USER_CTX.sessionId(), true);
+        assertEquals(expected, restService.signIn(creds1, persist, GUEST_CTX));
+        assertThrows(UnauthenticatedException.class, () -> restService.signIn(creds2, persist, GUEST_CTX));
     }
 
     @Test
@@ -95,13 +111,22 @@ class DefaultUserRestServiceTest {
 
     @Test
     void updateUser() {
+        final var update = new User(null, "Updated", false); // displayname only
         final var updated = new User(USER_ID, "user", "Updated", false);
-        doReturn(updated).when(userService).updateUser(USER);
-        assertEquals(updated, restService.updateUser(USER, USER_CTX));
-        assertEquals(updated, restService.updateUser(USER, ADMIN_CTX));
-        verify(userService, times(2)).updateUser(USER);
-        verify(sessionMgr, times(2)).updateUser(updated);
-        assertThrows(UnauthorizedException.class, () -> restService.updateUser(USER, USER2_CTX));
+        doReturn(updated).when(userService).updateUser(update);
+        assertEquals(updated, restService.updateUser(update, USER_CTX));
+        assertEquals(USER_ID, update.getUserId()); // populated from context
+        verify(userService, times(1)).updateUser(update);
+        verify(sessionMgr, times(1)).updateUser(updated);
+        assertThrows(UnauthorizedException.class, () -> restService.updateUser(update, GUEST_CTX));
+    }
+
+    @Test
+    void changePassword() {
+        var changePassword = new ChangePassword(OLD_PASSWORD, NEW_PASSWORD);
+        restService.changePassword(changePassword, USER_CTX);
+        verify(userService, times(1)).changeUserPassword(USER_ID, OLD_PASSWORD, NEW_PASSWORD);
+        assertThrows(UnauthorizedException.class, () -> restService.changePassword(changePassword, GUEST_CTX));
     }
 
     @Test
@@ -128,8 +153,9 @@ class DefaultUserRestServiceTest {
         assertThrows(IllegalArgumentException.class, () -> restService.deleteUser(ADMIN_ID, ADMIN_CTX));
         assertThrows(UnauthorizedException.class, () -> restService.deleteUser(USER_ID, USER2_CTX));
     }
+
     @Test
-    void resetUserPassword(){
+    void resetUserPassword() {
         restService.resetPassword(USER_ID, ADMIN_CTX);
         verify(userService, times(1)).resetUserPassword(USER_ID);
         verify(navResourceService, times(1)).resetUserAccounts(USER_ID);

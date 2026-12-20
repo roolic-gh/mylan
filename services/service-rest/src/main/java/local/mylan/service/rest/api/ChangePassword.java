@@ -15,10 +15,7 @@
  */
 package local.mylan.service.rest.api;
 
-import com.google.common.base.Objects;
-
 public class ChangePassword {
-    private Integer userId;
     private String oldPassword;
     private String newPassword;
 
@@ -26,18 +23,9 @@ public class ChangePassword {
         // default;
     }
 
-    public ChangePassword(final Integer userId, final String oldPassword, final String newPassword) {
-        this.userId = userId;
+    public ChangePassword(final String oldPassword, final String newPassword) {
         this.oldPassword = oldPassword;
         this.newPassword = newPassword;
-    }
-
-    public Integer getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Integer userId) {
-        this.userId = userId;
     }
 
     public String getOldPassword() {
@@ -56,20 +44,4 @@ public class ChangePassword {
         this.newPassword = newPassword;
     }
 
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof final ChangePassword that)) {
-            return false;
-        }
-        return Objects.equal(userId, that.userId) && Objects.equal(
-            oldPassword, that.oldPassword) && Objects.equal(newPassword, that.newPassword);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hashCode(userId, oldPassword, newPassword);
-    }
 }

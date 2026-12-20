@@ -15,6 +15,8 @@
  */
 package local.mylan.service.rest.spi;
 
+import static local.mylan.transport.api.UserContext.userIdFrom;
+
 import java.util.List;
 import java.util.Objects;
 import local.mylan.service.api.NavResourceService;
@@ -74,11 +76,8 @@ public final class DefaultUserRestService implements UserRestService {
 
     @Override
     public void changePassword(final ChangePassword passwordChange, final UserContext userCtx) {
-        if (!Objects.equals(userCtx.userId(), passwordChange.getUserId())) {
-            throw new UnauthorizedException("Password change is only allowed to owner.");
-        }
-        service.changeUserPassword(passwordChange.getUserId(), passwordChange.getOldPassword(),
-            passwordChange.getNewPassword());
+        final var userId = requireUserId(userCtx);
+        service.changeUserPassword(userId, passwordChange.getOldPassword(), passwordChange.getNewPassword());
     }
 
     @Override
@@ -94,12 +93,7 @@ public final class DefaultUserRestService implements UserRestService {
 
     @Override
     public User updateUser(final User user, final UserContext userCtx) {
-        if (user.getUserId() == null) {
-            throw new IllegalArgumentException("User ID is required");
-        }
-        if (!userCtx.isAdmin() && !Objects.equals(user.getUserId(), userCtx.userId())) {
-            throw new UnauthorizedException("User update is only allowed to owner or adminiastrator.");
-        }
+        user.setUserId(requireUserId(userCtx));
         final var updated = service.updateUser(user);
         sessionMgr.updateUser(updated);
         return updated;
@@ -143,14 +137,20 @@ public final class DefaultUserRestService implements UserRestService {
 
     @Override
     public User getUser(final Integer userId, final UserContext userCtx) {
-        if (userCtx.userId() == null) {
-            throw new UnauthorizedException("User info is not eligible for guests");
-        }
+        requireUserId(userCtx);
         return service.getUserById(userId, userCtx.isAdmin()).orElseThrow(NoDataException::new);
     }
 
     @Override
     public List<User> getUserList(final UserContext userCtx) {
         return userCtx.userId() == null ? List.of() : service.getUserList(userCtx.isAdmin());
+    }
+
+    private static Integer requireUserId(final UserContext userCtx){
+        final var userId = userIdFrom(userCtx);
+        if (userId == null) {
+             throw new UnauthorizedException("Operation is not eligible for guest");
+        }
+        return userId;
     }
 }

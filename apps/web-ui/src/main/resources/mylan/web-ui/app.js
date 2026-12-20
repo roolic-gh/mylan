@@ -98,12 +98,12 @@ export class App {
     }
 
     updateUserProfile() {
-        if (this.ui.updateUserProfileModal()) {
+        if (this.ui.userProfileModal(this.user)) {
             this.client.updateUserDetails(
                 this.ui.userProfileFromModal(),
                 (updatedUser) => {
                     this.user.reset(updatedUser);
-                    this.ui.applyUser(this.user);
+                    this.ui.applyUser(this.user, this);
                 });
         }
     }
