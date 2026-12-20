@@ -225,6 +225,7 @@ public final class NetworkNavigationService implements NavigationService {
     @Override
     public List<Device> listDevices() {
         return deviceMap.values().stream()
+            .filter(device -> device.getProtocol() != DeviceProtocol.LOCAL)
             .map(NetworkNavigationService::copyDevice).sorted(DEVICE_COMPARATOR).toList();
     }
 

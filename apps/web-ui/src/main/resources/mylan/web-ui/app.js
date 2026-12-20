@@ -198,7 +198,7 @@ export class App {
     updateAccount() {
         this.client.createOrUpdateAccount(this.ui.accountFromModal(), (response) => {
             this.ui.closeModal();
-            this.listDeviceAccounts();
+            this.manage("manage-accounts");
         });
     }
 

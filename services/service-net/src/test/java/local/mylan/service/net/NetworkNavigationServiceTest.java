@@ -200,6 +200,7 @@ class NetworkNavigationServiceTest {
         // setup
         // initial data from db
         doReturn(List.of(
+            device(DEVICE_ID_LOCAL, DEVICE_NAME_LOCAL, LOCAL, null, null),
             device(DEVICE_ID1, DEVICE_NAME1, SMB, List.of(IP1), null),
             device(DEVICE_ID2, DEVICE_NAME2, NFS, List.of(IP2), null)
         )).when(navResourceService).getAllDevices();

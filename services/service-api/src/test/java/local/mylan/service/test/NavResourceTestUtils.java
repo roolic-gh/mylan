@@ -64,7 +64,9 @@ public final class NavResourceTestUtils {
 
         final var device = new Device(deviceName, protocol);
         device.setDeviceId(deviceId);
-        device.setIpAddresses(ipList.stream().map(DeviceIpAddress::new).toList());
+        if (ipList != null) {
+            device.setIpAddresses(ipList.stream().map(DeviceIpAddress::new).toList());
+        }
         device.setState(state);
         return device;
     }

@@ -161,13 +161,12 @@ export class MaterialUi {
         this.devices = devices;
         const deviceSelector = byId("account-device-input");
         deviceSelector.innerHTML = "";
-        devices.filter(device => device.protocol != "LOCAL")
-            .forEach(device => {
-                const option = document.createElement("option");
-                option.value = device.deviceId;
-                option.text = device.identifier + " (" + device.protocol + ")";
-                deviceSelector.add(option);
-            });
+        devices.forEach(device => {
+            const option = document.createElement("option");
+            option.value = device.deviceId;
+            option.text = device.identifier + " (" + device.protocol + ")";
+            deviceSelector.add(option);
+        });
         M.FormSelect.init(deviceSelector, {});
     }
 
@@ -491,12 +490,10 @@ function deviceListRow(device) {
         td(device.deviceId),
         td(device.identifier),
         td(device.ipAddresses.map(ipa => ipa.ipAddress).join(", ")),
-        td(device.protocol == "LOCAL" ? "" : device.protocol)
+        td(device.protocol)
     );
     if (device.state == 'ONLINE') {
         row.append(td("online", "check_circle_outline"));
-    } else if (device.protocol == "LOCAL") {
-        row.append(td(""));
     } else {
         row.append(td("offline", "block"));
         row.classList.add("inactive");
@@ -518,7 +515,7 @@ function accountListRow(acc, app) {
         row.append(td("Unlocked", "lock_open"));
         actions.push(a("Lock", () => app.lockAccount(acc), "lock"));
     } else {
-        row.append(td("", "no_encryption"))
+        row.append(td("No Lock", "no_encryption"))
     }
     if (acc.state == "VALID") {
         row.append(td("Valid", "check_circle_outline"));
