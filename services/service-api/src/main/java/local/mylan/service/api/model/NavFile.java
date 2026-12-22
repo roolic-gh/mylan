@@ -19,7 +19,6 @@ public class NavFile extends NavResource {
 
     private long size;
     private long modified;
-    private FileType type;
 
     public NavFile() {
         // default
@@ -29,16 +28,7 @@ public class NavFile extends NavResource {
         setName(name);
         this.size = size;
         this.modified = modified;
-        type = FileType.fromFilename(name);
         setFile(true);
-    }
-
-    public FileType getType() {
-        return type;
-    }
-
-    public void setType(final FileType type) {
-        this.type = type;
     }
 
     public long getSize() {

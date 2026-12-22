@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -171,6 +172,9 @@ public final class NetworkNavigationService implements NavigationService {
                 navResource.setDeviceIdentifier(share.getDeviceIdentifier());
                 navResource.setShareName(share.getName());
             }
+        }
+        if (navResource.isFile()) {
+            navResource.setFileType(typeFromPath(navResource.getPath()));
         }
     }
 
@@ -403,6 +407,7 @@ public final class NetworkNavigationService implements NavigationService {
         copy.setDeviceIdentifier(share.getDeviceIdentifier());
         copy.setName(share.getName());
         copy.setFile(share.isFile());
+        copy.setFileType(share.getFileType());
         if (userAccountIds.contains(share.getAccountId())) {
             // available to owner only
             copy.setAccountId(share.getAccountId());
@@ -451,6 +456,7 @@ public final class NetworkNavigationService implements NavigationService {
         copy.setName(bookmark.getName());
         copy.setDeviceIdentifier(bookmark.getDeviceIdentifier());
         copy.setFile(bookmark.isFile());
+        copy.setFileType(bookmark.getFileType());
         copy.setAccountId(bookmark.getAccountId());
         copy.setAccountUsername(bookmark.getAccountUsername());
         copy.setShareId(bookmark.getShareId());
@@ -762,6 +768,14 @@ public final class NetworkNavigationService implements NavigationService {
         res.setPath(path);
         res.setShareId(shareMap.get(path));
         res.setBookmarkId(bookmarkMap.get(path));
+        if (res.isFile()) {
+            res.setFileType(typeFromPath(res.getPath()));
+        }
+    }
+
+    private static String typeFromPath(final String path) {
+        final var cut = path == null ? -1 : path.lastIndexOf('.') + 1;
+        return cut > 0 && cut < path.length() ? path.substring(cut).toLowerCase(Locale.ENGLISH) : null;
     }
 
     private record NavKey(Integer accountId, String path) {

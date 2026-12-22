@@ -67,11 +67,13 @@ public interface NavResourceModelMapper {
     @Mapping(target = "deviceIdentifier", ignore = true)
     @Mapping(target = "accountUsername", ignore = true)
     @Mapping(target = "shareName", ignore = true)
+    @Mapping(target = "fileType", ignore = true)
     NavResourceShare fromEntity(NavResourceShareEntity entity);
 
     @Mapping(target = "name", source = "displayName")
     @Mapping(target = "deviceIdentifier", ignore = true)
     @Mapping(target = "accountUsername", ignore = true)
     @Mapping(target = "shareName", ignore = true)
+    @Mapping(target = "fileType", ignore = true)
     NavResourceBookmark fromEntity(NavResourceBookmarkEntity entity);
 }

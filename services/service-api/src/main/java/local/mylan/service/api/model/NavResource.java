@@ -26,6 +26,7 @@ public class NavResource {
     private String name;
     private String path;
     private boolean file;
+    private String fileType;
 
     public Integer getAccountId() {
         return accountId;
@@ -89,6 +90,14 @@ public class NavResource {
 
     public void setFile(final boolean file) {
         this.file = file;
+    }
+
+    public String getFileType() {
+        return fileType;
+    }
+
+    public void setFileType(final String fileType) {
+        this.fileType = fileType;
     }
 
     public String getPath() {
