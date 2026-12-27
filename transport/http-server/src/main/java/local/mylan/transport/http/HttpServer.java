@@ -15,26 +15,26 @@
  */
 package local.mylan.transport.http;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.epoll.Epoll;
 import io.netty.channel.epoll.EpollChannelOption;
-import io.netty.channel.epoll.EpollEventLoopGroup;
+import io.netty.channel.epoll.EpollIoHandler;
 import io.netty.channel.epoll.EpollServerSocketChannel;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioChannelOption;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.HttpServerKeepAliveHandler;
 import io.netty.handler.ssl.SslContext;
+import io.netty.util.concurrent.DefaultThreadFactory;
 import java.nio.file.Path;
-import java.util.concurrent.ThreadFactory;
 import jdk.net.ExtendedSocketOptions;
 import local.mylan.common.utils.ConfUtils;
 import local.mylan.transport.api.RequestDispatcher;
@@ -60,10 +60,10 @@ public final class HttpServer {
         final var bootstrap = new ServerBootstrap();
 
         if (Epoll.isAvailable()) {
-            parrentGroup = new EpollEventLoopGroup(config.parentGroupThreads(),
-                threadFactory(config.parentGroupName()));
-            childGroup = new EpollEventLoopGroup(config.childGroupThreads(),
-                threadFactory(config.childGroupName()));
+            parrentGroup = new MultiThreadIoEventLoopGroup(config.parentGroupThreads(),
+                new DefaultThreadFactory(config.parentGroupName()), EpollIoHandler.newFactory());
+            childGroup = new MultiThreadIoEventLoopGroup(config.childGroupThreads(),
+                new DefaultThreadFactory(config.childGroupName()), EpollIoHandler.newFactory());
             bootstrap.channel(EpollServerSocketChannel.class);
             if (config.tcpKeepAliveEnabled()) {
                 bootstrap.childOption(ChannelOption.SO_KEEPALIVE, Boolean.TRUE);
@@ -72,18 +72,18 @@ public final class HttpServer {
                 bootstrap.childOption(EpollChannelOption.TCP_KEEPINTVL, config.tcpKeepAliveRetransmissionInterval());
             }
         } else {
-            parrentGroup = new NioEventLoopGroup(config.parentGroupThreads(),
-                threadFactory(config.parentGroupName()));
-            childGroup = new NioEventLoopGroup(config.childGroupThreads(),
-                threadFactory(config.childGroupName()));
+            parrentGroup = new MultiThreadIoEventLoopGroup(config.parentGroupThreads(),
+                new DefaultThreadFactory(config.parentGroupName()), NioIoHandler.newFactory());
+            childGroup = new MultiThreadIoEventLoopGroup(config.childGroupThreads(),
+                new DefaultThreadFactory(config.childGroupName()), NioIoHandler.newFactory());
             bootstrap.channel(NioServerSocketChannel.class);
             if (config.tcpKeepAliveEnabled()) {
                 bootstrap.childOption(ChannelOption.SO_KEEPALIVE, Boolean.TRUE);
                 bootstrap.childOption(NioChannelOption.of(ExtendedSocketOptions.TCP_KEEPIDLE),
                     config.tcpKeepAliveIdleTime());
-                bootstrap.childOption(NioChannelOption.of(ExtendedSocketOptions.TCP_KEEPIDLE),
+                bootstrap.childOption(NioChannelOption.of(ExtendedSocketOptions.TCP_KEEPCOUNT),
                     config.tcpKeepAliveRetransmissionCount());
-                bootstrap.childOption(NioChannelOption.of(ExtendedSocketOptions.TCP_KEEPIDLE),
+                bootstrap.childOption(NioChannelOption.of(ExtendedSocketOptions.TCP_KEEPINTERVAL),
                     config.tcpKeepAliveRetransmissionInterval());
             }
         }
@@ -103,10 +103,6 @@ public final class HttpServer {
         if (parrentGroup != null) {
             parrentGroup.shutdownGracefully();
         }
-    }
-
-    private static ThreadFactory threadFactory(final String namePrefix) {
-        return new ThreadFactoryBuilder().setNameFormat(namePrefix + "-%d").build();
     }
 
     private static ChannelHandler channelInitializer(final SslContext sslContext, final RequestDispatcher dispatcher,

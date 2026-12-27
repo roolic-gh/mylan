@@ -20,7 +20,6 @@ import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.google.common.util.concurrent.SettableFuture;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -29,15 +28,17 @@ import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MessageSizeEstimator;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.epoll.Epoll;
 import io.netty.channel.epoll.EpollChannelOption;
-import io.netty.channel.epoll.EpollEventLoopGroup;
+import io.netty.channel.epoll.EpollIoHandler;
 import io.netty.channel.epoll.EpollSocketChannel;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioChannelOption;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.util.concurrent.DefaultThreadFactory;
 import java.net.SocketAddress;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -205,11 +206,10 @@ public class SmbClientConnection implements Connection {
 
     private Bootstrap newBootstrap() {
         final var bootstrap = new Bootstrap();
-        final var threadFactory = new ThreadFactoryBuilder().setNameFormat(client.conf().groupName() + "-%d")
-            .build();
         final var maxThreads = client.conf().groupThreads();
+        final var threadFactory = new DefaultThreadFactory(client.conf().groupName());
         if (Epoll.isAvailable()) {
-            group = new EpollEventLoopGroup(maxThreads, threadFactory);
+            group = new MultiThreadIoEventLoopGroup(maxThreads, threadFactory, EpollIoHandler.newFactory());
             bootstrap.channel(EpollSocketChannel.class);
             if (client.conf().tcpKeepAliveEnabled()) {
                 bootstrap.option(ChannelOption.SO_KEEPALIVE, Boolean.TRUE);
@@ -218,7 +218,7 @@ public class SmbClientConnection implements Connection {
                 bootstrap.option(EpollChannelOption.TCP_KEEPINTVL, client.conf().tcpKeepAliveRetransmissionInterval());
             }
         } else {
-            final var group = new NioEventLoopGroup(maxThreads, threadFactory);
+            final var group = new MultiThreadIoEventLoopGroup(maxThreads, threadFactory, NioIoHandler.newFactory());
             bootstrap.channel(NioSocketChannel.class);
             bootstrap.group(group);
             if (client.conf().tcpKeepAliveEnabled()) {

@@ -22,13 +22,13 @@ import local.mylan.common.annotations.conf.ConfProperty;
 public @interface HttpServerConfig {
 
     @ConfProperty("netty.parent-group.name")
-    String parentGroupName() default "http-parent";
+    String parentGroupName() default "http-master";
 
     @ConfProperty("netty.parent-group.max-threads")
     int parentGroupThreads() default 0;
 
     @ConfProperty("netty.child-group.name")
-    String childGroupName() default "http-child";
+    String childGroupName() default "http-worker";
 
     @ConfProperty("netty.child-group.max-threads")
     int childGroupThreads() default 0;
