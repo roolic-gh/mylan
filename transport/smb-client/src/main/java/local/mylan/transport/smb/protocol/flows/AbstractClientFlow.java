@@ -40,11 +40,6 @@ abstract class AbstractClientFlow<T> implements ClientFlow<T> {
     protected abstract Smb2Request initialRequest();
 
     @Override
-    public boolean isComplete() {
-        return completeFuture.isDone();
-    }
-
-    @Override
     public ListenableFuture<T> completeFuture() {
         return completeFuture;
     }

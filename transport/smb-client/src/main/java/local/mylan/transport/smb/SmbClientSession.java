@@ -55,9 +55,7 @@ public final class SmbClientSession implements Session, RequestSender {
     }
 
     ListenableFuture<Session> setup(final AuthMechanism authMech) {
-        final var setupFlow = new ClientSessionSetupFlow(this, this, authMech);
-        setupFlow.start();
-        return setupFlow.completeFuture();
+        return new ClientSessionSetupFlow(this, this, authMech).execute();
     }
 
     @Override
@@ -142,10 +140,7 @@ public final class SmbClientSession implements Session, RequestSender {
     @Override
     public ListenableFuture<Void> close() {
         if (sessDetails.sessionId() != null && sessDetails.connection() != null) {
-            final var logoffFlow = new ClientLogoffFlow(sessDetails.sessionId(), sessDetails.connection().details(),
-                this);
-            logoffFlow.start();
-            return logoffFlow.completeFuture();
+            return new ClientLogoffFlow(sessDetails.sessionId(), sessDetails.connection().details(), this).execute();
         }
         return Futures.immediateFuture(null);
     }

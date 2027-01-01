@@ -18,11 +18,14 @@ package local.mylan.transport.smb;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.List;
+import local.mylan.transport.smb.api.DataFragment;
 import local.mylan.transport.smb.protocol.details.OpenDetails;
 import local.mylan.transport.smb.protocol.details.OpenFile;
 import local.mylan.transport.smb.protocol.flows.ClientOpenCloseFlow;
 import local.mylan.transport.smb.protocol.flows.ClientOpenCreateFlow;
 import local.mylan.transport.smb.protocol.flows.ClientQueryDirectoryFlow;
+import local.mylan.transport.smb.protocol.flows.ClientQueryInfoFlow;
+import local.mylan.transport.smb.protocol.flows.ClientReadFlow;
 import local.mylan.transport.smb.protocol.flows.RequestSender;
 import local.mylan.transport.smb.protocol.fscc.FileInformation;
 import local.mylan.transport.smb.protocol.fscc.FileInformationClass;
@@ -44,9 +47,12 @@ public class SmbClientOpenFile implements OpenFile {
 
     @Override
     public ListenableFuture<OpenFile> create() {
-        final var flow = new ClientOpenCreateFlow(this, sender);
-        flow.start();
-        return flow.completeFuture();
+        return new ClientOpenCreateFlow(this, sender).execute();
+    }
+
+    @Override
+    public ListenableFuture<FileInformation> queryInfo(final FileInformationClass fic) {
+        return new ClientQueryInfoFlow(sender, details.fileId(), fic).execute();
     }
 
     @Override
@@ -58,9 +64,12 @@ public class SmbClientOpenFile implements OpenFile {
     public ListenableFuture<List<FileInformation>> queryDirectory(final String searchPattern,
         final FileInformationClass fic, final int maxRead) {
 
-        final var flow = new ClientQueryDirectoryFlow(sender, details.fileId(), fic, searchPattern, maxRead);
-        flow.start();
-        return flow.completeFuture();
+        return new ClientQueryDirectoryFlow(sender, details.fileId(), fic, searchPattern, maxRead).execute();
+    }
+
+    @Override
+    public ListenableFuture<DataFragment> readData(final long offset, final int length) {
+        return new ClientReadFlow(sender, details.connection().details(), details.fileId(), offset, length).execute();
     }
 
     @Override
@@ -69,8 +78,6 @@ public class SmbClientOpenFile implements OpenFile {
             // no id, assume closed
             return Futures.immediateFuture(null);
         }
-        final var flow = new ClientOpenCloseFlow(details, sender);
-        flow.start();
-        return flow.completeFuture();
+        return new ClientOpenCloseFlow(details, sender).execute();
     }
 }

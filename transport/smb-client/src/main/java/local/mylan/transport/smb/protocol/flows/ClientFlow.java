@@ -27,6 +27,8 @@ public interface ClientFlow <T> {
 
     ListenableFuture<T> completeFuture();
 
-    boolean isComplete();
-
+    default ListenableFuture<T> execute(){
+        start();
+        return completeFuture();
+    }
 }

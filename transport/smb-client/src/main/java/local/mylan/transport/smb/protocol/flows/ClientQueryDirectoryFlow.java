@@ -75,7 +75,7 @@ public class ClientQueryDirectoryFlow extends AbstractClientFlow<List<FileInform
                 switch (status) {
                     case STATUS_SUCCESS -> {
                         final var buf = Unpooled.wrappedBuffer(dir.encoded());
-                        result.addAll(FsccCodecUtils.decodeFileInformation(buf, fic));
+                        result.addAll(FsccCodecUtils.decodeFileInformationAsList(buf, fic));
                         if (maxRead > 0 && result.size() > maxRead) {
                             completeFuture.set(List.copyOf(result));
                         } else {
@@ -91,7 +91,7 @@ public class ClientQueryDirectoryFlow extends AbstractClientFlow<List<FileInform
             }
             throw new SmbException("Unexpected QueryDirectory response" + response);
 
-        } catch (SmbException e) {
+        } catch (Exception e) {
             completeFuture.setException(e);
         }
     }

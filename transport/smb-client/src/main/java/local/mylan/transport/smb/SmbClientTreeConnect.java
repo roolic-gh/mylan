@@ -48,10 +48,10 @@ public class SmbClientTreeConnect implements TreeConnect, RequestSender {
         details.setShareName(requireNonNull(shareName));
         details.setSession(requireNonNull(session));
         sessDetails = requireNonNull(session.details());
-        requireNonNull(sessDetails.connection());
-        requireNonNull(sessDetails.connection().details());
+        details.setConnection(requireNonNull(sessDetails.connection()));
+        final var connDetails = requireNonNull(sessDetails.connection().details());
         details.setSharePath(
-            "\\\\%s\\%s".formatted(requireNonNull(sessDetails.connection().details().serverName()), shareName));
+            "\\\\%s\\%s".formatted(requireNonNull(connDetails.serverName()), shareName));
         this.sender = sender;
     }
 
@@ -61,16 +61,12 @@ public class SmbClientTreeConnect implements TreeConnect, RequestSender {
     }
 
     ListenableFuture<TreeConnect> connect() {
-        final var flow = new ClientTreeConnectFlow(this, this);
-        flow.start();
-        return flow.completeFuture();
+        return new ClientTreeConnectFlow(this, this).execute();
     }
 
     @Override
     public ListenableFuture<Void> disconnect() {
-        final var flow = new ClientTreeDisconnectFlow(this, this);
-        flow.start();
-        return flow.completeFuture();
+        return new ClientTreeDisconnectFlow(this, this).execute();
     }
 
     @Override
@@ -80,13 +76,15 @@ public class SmbClientTreeConnect implements TreeConnect, RequestSender {
         if (opened != null) {
             return Futures.immediateFuture(opened);
         }
-        final var openDetails = defaultOpenDetails(name);
+        final var openDetails = newOpenDetails(name);
         return new SmbClientOpenFile(openDetails, this).create();
     }
 
-    private OpenDetails defaultOpenDetails(final String name) {
+    private OpenDetails newOpenDetails(final String name) {
         final var openDetails = new OpenDetails();
         openDetails.setTreeConnect(this);
+        openDetails.setSession(details.session());
+        openDetails.setConnection(details.connection());
         openDetails.setFileName(name);
         openDetails.setCreateOptions(new Flags<>());
         openDetails.setFileAttributes(new Flags<>());

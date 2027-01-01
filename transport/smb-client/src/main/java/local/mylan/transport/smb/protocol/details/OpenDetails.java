@@ -68,6 +68,22 @@ public class OpenDetails {
         this.treeConnect = treeConnect;
     }
 
+    public Connection connection() {
+        return connection;
+    }
+
+    public void setConnection(final Connection connection) {
+        this.connection = connection;
+    }
+
+    public Session session() {
+        return session;
+    }
+
+    public void setSession(final Session session) {
+        this.session = session;
+    }
+
     public Smb2OpLockLevel opLockLevel() {
         return opLockLevel;
     }

@@ -17,6 +17,7 @@ package local.mylan.transport.smb.protocol.details;
 
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.List;
+import local.mylan.transport.smb.api.DataFragment;
 import local.mylan.transport.smb.protocol.fscc.FileInformation;
 import local.mylan.transport.smb.protocol.fscc.FileInformationClass;
 
@@ -30,6 +31,10 @@ public interface OpenFile {
 
     ListenableFuture<List<FileInformation>> queryDirectory(String searchPattern, FileInformationClass fic,
         int maxRead);
+
+    ListenableFuture<FileInformation> queryInfo(FileInformationClass fic);
+
+    ListenableFuture<DataFragment> readData(long offset, int length);
 
     ListenableFuture<Void> close();
 

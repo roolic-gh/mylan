@@ -18,6 +18,7 @@ package local.mylan.transport.smb.handler.codec;
 import static java.util.Objects.requireNonNull;
 
 import io.netty.buffer.ByteBuf;
+import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,7 @@ import local.mylan.transport.smb.protocol.Smb2Response;
 import local.mylan.transport.smb.protocol.SmbError;
 import local.mylan.transport.smb.protocol.fscc.FileInformationClass;
 import local.mylan.transport.smb.protocol.fscc.FsctlCode;
+import local.mylan.transport.smb.protocol.smb2.Smb2Channel;
 import local.mylan.transport.smb.protocol.smb2.Smb2CloseRequest;
 import local.mylan.transport.smb.protocol.smb2.Smb2CloseResponse;
 import local.mylan.transport.smb.protocol.smb2.Smb2CreateAction;
@@ -52,6 +54,11 @@ import local.mylan.transport.smb.protocol.smb2.Smb2NegotiateResponse;
 import local.mylan.transport.smb.protocol.smb2.Smb2OpLockLevel;
 import local.mylan.transport.smb.protocol.smb2.Smb2QueryDirectoryRequest;
 import local.mylan.transport.smb.protocol.smb2.Smb2QueryDirectoryResponse;
+import local.mylan.transport.smb.protocol.smb2.Smb2QueryInfoRequest;
+import local.mylan.transport.smb.protocol.smb2.Smb2QueryInfoResponse;
+import local.mylan.transport.smb.protocol.smb2.Smb2QueryInfoType;
+import local.mylan.transport.smb.protocol.smb2.Smb2ReadRequest;
+import local.mylan.transport.smb.protocol.smb2.Smb2ReadResponse;
 import local.mylan.transport.smb.protocol.smb2.Smb2SessionSetupRequest;
 import local.mylan.transport.smb.protocol.smb2.Smb2SessionSetupResponse;
 import local.mylan.transport.smb.protocol.smb2.Smb2ShareType;
@@ -81,8 +88,10 @@ public final class Smb2CodecUtils {
             case SMB2_TREE_DISCONNECT -> new Smb2TreeDisconnectRequest(header); // no content
             case SMB2_CREATE -> decodeCreateRequest(byteBuf, header, ctx);
             case SMB2_CLOSE -> decodeCloseRequest(byteBuf, header, ctx);
+            case SMB2_READ -> decodeReadRequest(byteBuf, header, ctx);
             case SMB2_IOCTL -> decodeIoctlRequest(byteBuf, header, ctx);
             case SMB2_QUERY_DIRECTORY -> decodeQueryDirRequest(byteBuf, header, ctx);
+            case SMB2_QUERY_INFO -> decodeQueryInfoRequest(byteBuf, header, ctx);
 
             default -> throw new SmbException("no request decoder for command " + header.command());
         };
@@ -101,8 +110,10 @@ public final class Smb2CodecUtils {
             case Smb2TreeDisconnectRequest req -> encodeEmpty(byteBuf);
             case Smb2CreateRequest req -> encodeCreateRequest(byteBuf, req, ctx);
             case Smb2CloseRequest req -> encodeCloseRequest(byteBuf, req, ctx);
+            case Smb2ReadRequest req -> encodeReadRequest(byteBuf, req, ctx);
             case Smb2IoctlRequest req -> encodeIoctlRequest(byteBuf, req, ctx);
             case Smb2QueryDirectoryRequest req -> encodeQueryDirRequest(byteBuf, req, ctx);
+            case Smb2QueryInfoRequest req -> encodeQueryInfoRequest(byteBuf, req, ctx);
 
             default -> throw new SmbException("no request encoder for class " + request.getClass());
         }
@@ -114,22 +125,29 @@ public final class Smb2CodecUtils {
         final var header = decodeHeader(byteBuf, ctx);
         // todo validate the message is response
 
-//        if (header.status() != SmbError.STATUS_SUCCESS) {
-//            return decodeErrorResponse(byteBuf, header, ctx);
-//        }
-        return switch (header.command()) {
-            case SMB2_NEGOTIATE -> decodeNegotiateResponse(byteBuf, header, ctx);
-            case SMB2_SESSION_SETUP -> decodeSessionSetupResponse(byteBuf, header, ctx);
-            case SMB2_LOGOFF -> new Smb2LogoffResponse(header);
-            case SMB2_TREE_CONNECT -> decodeTreeConnectResponse(byteBuf, header, ctx);
-            case SMB2_TREE_DISCONNECT -> new Smb2TreeDisconnectResponse(header);
-            case SMB2_CREATE -> decodeCreateResponse(byteBuf, header, ctx);
-            case SMB2_CLOSE -> decodeCloseResponse(byteBuf, header, ctx);
-            case SMB2_IOCTL -> decodeIoctlResponse(byteBuf, header, ctx);
-            case SMB2_QUERY_DIRECTORY -> decodeQueryDirResponse(byteBuf, header, ctx);
-
-            default -> throw new SmbException("no response decoder for command " + header.command());
-        };
+        byteBuf.markReaderIndex();
+        try {
+            return switch (header.command()) {
+                case SMB2_NEGOTIATE -> decodeNegotiateResponse(byteBuf, header, ctx);
+                case SMB2_SESSION_SETUP -> decodeSessionSetupResponse(byteBuf, header, ctx);
+                case SMB2_LOGOFF -> new Smb2LogoffResponse(header);
+                case SMB2_TREE_CONNECT -> decodeTreeConnectResponse(byteBuf, header, ctx);
+                case SMB2_TREE_DISCONNECT -> new Smb2TreeDisconnectResponse(header);
+                case SMB2_CREATE -> decodeCreateResponse(byteBuf, header, ctx);
+                case SMB2_CLOSE -> decodeCloseResponse(byteBuf, header, ctx);
+                case SMB2_READ -> decodeReadResponse(byteBuf, header, ctx);
+                case SMB2_IOCTL -> decodeIoctlResponse(byteBuf, header, ctx);
+                case SMB2_QUERY_DIRECTORY -> decodeQueryDirResponse(byteBuf, header, ctx);
+                case SMB2_QUERY_INFO -> decodeQueryInfoResponse(byteBuf, header, ctx);
+                default -> throw new SmbException("no response decoder for command " + header.command());
+            };
+        } catch (StructSizeMismatchException e) {
+            if (e.length() == 9 && header.status() != SmbError.STATUS_SUCCESS) {
+                byteBuf.resetReaderIndex();
+                return decodeErrorResponse(byteBuf, header, ctx);
+            }
+            throw new SmbException(e.getMessage());
+        }
     }
 
     public static void encodeResponse(Smb2Response response, final ByteBuf byteBuf, final Smb2Dialect dialect) {
@@ -146,8 +164,10 @@ public final class Smb2CodecUtils {
             case Smb2TreeDisconnectResponse resp -> encodeEmpty(byteBuf);
             case Smb2CreateResponse resp -> encodeCreateResponse(byteBuf, resp, ctx);
             case Smb2CloseResponse resp -> encodeCloseResponse(byteBuf, resp, ctx);
+            case Smb2ReadResponse resp -> encodeReadResponse(byteBuf, resp, ctx);
             case Smb2IoctlResponse resp -> encodeIoctlResponse(byteBuf, resp, ctx);
             case Smb2QueryDirectoryResponse resp -> encodeQueryDirResponse(byteBuf, resp, ctx);
+            case Smb2QueryInfoResponse resp -> encodeQueryInfoResponse(byteBuf, resp, ctx);
 
             default -> throw new SmbException("no response encoder for class " + response.getClass());
         }
@@ -230,7 +250,7 @@ public final class Smb2CodecUtils {
         byteBuf.writeZero(16); // actual signature is calculated after whole message is in buffer
     }
 
-    // SMB2 ERROR Response (MS-SMB2 #2.2.2)
+    // MS-SMB2 #2.2.2 SMB2 ERROR Response
 
     private static Smb2Response decodeErrorResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -249,7 +269,7 @@ public final class Smb2CodecUtils {
         // todo encode error data if exists
     }
 
-    // SMB2 NEGOTIATE Request (MS-SMB2 #2.2.3)
+    // MS-SMB2 #2.2.3 SMB2 NEGOTIATE Request
 
     private static Smb2Request decodeNegotiateRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -308,7 +328,7 @@ public final class Smb2CodecUtils {
         }
     }
 
-    // SMB2 NEGOTIATE Response (MS-SMB2 #2.2.4)
+    // MS-SMB2 #2.2.4 SMB2 NEGOTIATE Response
 
     private static Smb2Response decodeNegotiateResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -356,7 +376,7 @@ public final class Smb2CodecUtils {
         }
     }
 
-    // SESSION_SETUP Request (MS-SMB2 #2.2.5)
+    // MS-SMB2 #2.2.5 SESSION_SETUP Request
 
     private static Smb2Request decodeSessionSetupRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -385,7 +405,7 @@ public final class Smb2CodecUtils {
         writeField(byteBuf, tokenRef, () -> SpnegoCodecUtils.encodeNegToken(byteBuf, request.token()));
     }
 
-    // SESSION_SETUP Response (MS-SMB2 #2.2.6)
+    // MS-SMB2 #2.2.6 SESSION_SETUP Response
 
     private static Smb2Response decodeSessionSetupResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -406,7 +426,7 @@ public final class Smb2CodecUtils {
         writeField(byteBuf, tokenRef, () -> SpnegoCodecUtils.encodeNegToken(byteBuf, response.token()));
     }
 
-    // SMB2 TREE_CONNECT Request (MS-SMB2 #2.2.9)
+    // MS-SMB2 #2.2.9 SMB2 TREE_CONNECT Request
 
     private static Smb2Request decodeTreeConnectRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -435,7 +455,7 @@ public final class Smb2CodecUtils {
         }
     }
 
-    // SMB2 TREE_CONNECT Response (MS-SMB2 #2.2.10)
+    // MS-SMB2 #2.2.10 SMB2 TREE_CONNECT Response
 
     private static Smb2Response decodeTreeConnectResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -461,7 +481,7 @@ public final class Smb2CodecUtils {
         byteBuf.writeIntLE(response.maxAccess().asIntValue());
     }
 
-    // SMB2 CREATE Request (MS-SMB2 #2.2.13)
+    // MS-SMB2 #2.2.13 SMB2 CREATE Request
 
     private static Smb2Request decodeCreateRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -505,7 +525,7 @@ public final class Smb2CodecUtils {
         }
     }
 
-    // SMB2 CREATE Response (MS-SMB2 #2.2.14)
+    // MS-SMB2 #2.2.14 SMB2 CREATE Response
 
     private static Smb2Response decodeCreateResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -547,7 +567,7 @@ public final class Smb2CodecUtils {
         byteBuf.writeZero(8); // writing no contexts; TODO implement
     }
 
-    // SMB2 CLOSE Request (MS-SMB2 #2.2.15)
+    // MS-SMB2 #2.2.15 SMB2 CLOSE Request
 
     private static Smb2Request decodeCloseRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -569,7 +589,7 @@ public final class Smb2CodecUtils {
         Utils.writeGuid(byteBuf, request.fileId());
     }
 
-    // SMB2 CLOSE Response (MS-SMB2 #2.2.16)
+    // MS-SMB2 #2.2.16 SMB2 CLOSE Response
 
     private static Smb2Response decodeCloseResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -603,7 +623,80 @@ public final class Smb2CodecUtils {
         byteBuf.writeIntLE(response.fileAttributes().asIntValue());
     }
 
-    // SMB2 IOCTL Request (MS-SMB2 #2.2.31)
+    // MS-SMB2 #2.2.19 SMB2 READ Request
+
+    private static Smb2Request decodeReadRequest(final ByteBuf byteBuf, final Smb2Header header,
+        final CodecContext ctx) {
+
+        final var request = new Smb2ReadRequest(header);
+        readAssertStructSize(byteBuf, 49, "READ Request");
+        request.setPadding(byteBuf.readUnsignedByte());
+        request.setFlags(new Flags<>(byteBuf.readUnsignedByte()));
+        request.setLength(byteBuf.readIntLE());
+        request.setOffset(byteBuf.readLongLE());
+        request.setFileId(Utils.readGuid(byteBuf));
+        request.setMinCount(byteBuf.readIntLE());
+        request.setChannel(Smb2Channel.fromCode(byteBuf.readIntLE()));
+        request.setRemaining(byteBuf.readIntLE());
+        if (request.channel() != null && request.channel() != Smb2Channel.SMB2_CHANNEL_NONE) {
+            // todo read channel info
+        }
+        return request;
+    }
+
+    private static void encodeReadRequest(final ByteBuf byteBuf, final Smb2ReadRequest request,
+        final CodecContext ctx) {
+
+        byteBuf.writeShortLE(49); // struct size
+        byteBuf.writeByte(request.padding());
+        byteBuf.writeByte(request.flags().asIntValue());
+        byteBuf.writeIntLE(request.length());
+        byteBuf.writeLongLE(request.offset());
+        Utils.writeGuid(byteBuf, request.fileId());
+        byteBuf.writeIntLE(request.minCount());
+        byteBuf.writeIntLE(request.channel().code());
+        byteBuf.writeIntLE(request.remaining());
+        if (request.channel() != null && request.channel() != Smb2Channel.SMB2_CHANNEL_NONE) {
+            // todo write channel info
+        }
+        byteBuf.writeZero(4); // channel info length + offset
+        // MS-SMB2 #3.2.4.6 Application Requests Reading from a File or Named Pipe
+        // The first byte of the Buffer field MUST be set to 0.
+        byteBuf.writeZero(1);
+    }
+
+    // MS-SMB2 #2.2.20 SMB2 READ Response
+
+    private static Smb2Response decodeReadResponse(final ByteBuf byteBuf, final Smb2Header header,
+        final CodecContext ctx) {
+
+        final var response = new Smb2ReadResponse(header);
+        readAssertStructSize(byteBuf, 17, "READ Response");
+        final var dataOffset = byteBuf.readUnsignedByte();
+        byteBuf.skipBytes(1); // reserved;
+        final var dataLength = byteBuf.readIntLE();
+        response.setRemaining(byteBuf.readIntLE());
+        final var flag = byteBuf.readIntLE();
+        response.setRdmaTranform(ctx.dialect().equalsOrHigher(Smb2Dialect.SMB3_1_1) && flag == 0x00000001);
+        response.setData(Utils.getByteArray(byteBuf, ctx.headerStartPosition() + dataOffset, dataLength));
+        return response;
+    }
+
+    private static void encodeReadResponse(final ByteBuf byteBuf, final Smb2ReadResponse response,
+        final CodecContext ctx) {
+
+        byteBuf.writeShortLE(17);
+        final var offsetPos = byteBuf.writerIndex();
+        byteBuf.writeZero(2); // data offset + reserved
+        byteBuf.writeIntLE(response.data().length);
+        byteBuf.writeIntLE(response.remaining());
+        byteBuf.writeIntLE(ctx.dialect().equalsOrHigher(Smb2Dialect.SMB3_1_1) && response.isRdmaTranform()
+            ? 0x00000001 : 0);
+        byteBuf.setByte(offsetPos, byteBuf.writerIndex() - ctx.headerStartPosition()); // data offset
+        byteBuf.writeBytes(response.data());
+    }
+
+    // MS-SMB2 #2.2.31 SMB2 IOCTL Request
 
     private static Smb2Request decodeIoctlRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -642,7 +735,7 @@ public final class Smb2CodecUtils {
         writeField(byteBuf, outputRef, () -> IoctlCodecUtils.encodeOutput(byteBuf, request.output(), cc));
     }
 
-    // SMB2 IOCTL Response (MS-SMB2 #2.2.32)
+    // MS-SMB2 #2.2.32 SMB2 IOCTL Response
 
     private static Smb2Response decodeIoctlResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -675,14 +768,14 @@ public final class Smb2CodecUtils {
         writeField(byteBuf, outputRef, () -> IoctlCodecUtils.encodeOutput(byteBuf, response.output(), cc));
     }
 
-    // SMB2 QUERY_DIRECTORY Request (MS-SMB2 #2.2.33)
+    // MS-SMB2 #2.2.33 SMB2 QUERY_DIRECTORY Request
 
     private static Smb2Request decodeQueryDirRequest(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
 
         final var request = new Smb2QueryDirectoryRequest(header);
         readAssertStructSize(byteBuf, 33, "QUERY_DIRECTORY Request");
-        request.setFileInformationClass(FileInformationClass.fromValue(byteBuf.readUnsignedByte()));
+        request.setFileInformationClass(FileInformationClass.fromCode(byteBuf.readUnsignedByte()));
         request.setFlags(new Flags<>(byteBuf.readUnsignedByte()));
         request.setFileIndex(byteBuf.readIntLE());
         request.setFileId(Utils.readGuid(byteBuf));
@@ -695,7 +788,7 @@ public final class Smb2CodecUtils {
         final CodecContext ctx) {
 
         byteBuf.writeShortLE(33); // struct size
-        byteBuf.writeByte(request.fileInformationClass().value());
+        byteBuf.writeByte(request.fileInformationClass().code());
         byteBuf.writeByte(request.flags().asIntValue());
         byteBuf.writeIntLE(request.fileIndex());
         Utils.writeGuid(byteBuf, request.fileId());
@@ -704,7 +797,7 @@ public final class Smb2CodecUtils {
         writeUnicodeStringField(byteBuf, patternRef, request.searchPattern());
     }
 
-    // SMB2 QUERY_DIRECTORY Response (MS-SMB2 #2.2.34)
+    // MS-SMB2 #2.2.34 SMB2 QUERY_DIRECTORY Response
 
     private static Smb2Response decodeQueryDirResponse(final ByteBuf byteBuf, final Smb2Header header,
         final CodecContext ctx) {
@@ -729,6 +822,67 @@ public final class Smb2CodecUtils {
         byteBuf.setIntLE(infoPos + 2, byteBuf.writerIndex() - dataPos); // length
     }
 
+    // MS_SMB2 #2.2.37 SMB2 QUERY_INFO Request
+
+    private static Smb2Request decodeQueryInfoRequest(final ByteBuf byteBuf, final Smb2Header header,
+        final CodecContext ctx) {
+
+        final var request = new Smb2QueryInfoRequest(header);
+        readAssertStructSize(byteBuf, 41, "QUERY_INFO Request");
+        request.setInfoType(Smb2QueryInfoType.fromCode(byteBuf.readUnsignedByte()));
+        request.setFileInfoClass(FileInformationClass.fromCode(byteBuf.readUnsignedByte()));
+        request.setOutputBufferLength(byteBuf.readIntLE());
+        final var inBufOffset = byteBuf.readUnsignedShortLE();
+        byteBuf.skipBytes(2); //reserved
+        final var inBufLength = byteBuf.readIntLE();
+        request.setAdditionalInfo(new Flags<>(byteBuf.readIntLE()));
+        request.setFlags(new Flags<>(byteBuf.readIntLE()));
+        request.setFileId(Utils.readGuid(byteBuf));
+        if (inBufLength > 0) {
+            // TODO read buffer (quota info)
+        }
+        return request;
+    }
+
+    private static void encodeQueryInfoRequest(final ByteBuf byteBuf, final Smb2QueryInfoRequest request,
+        final CodecContext ctx) {
+
+        byteBuf.writeShortLE(41); // struct size
+        byteBuf.writeByte(request.infoType().code());
+        byteBuf.writeByte(request.fileInfoClass().code());
+        byteBuf.writeIntLE(request.outputBufferLength());
+        byteBuf.writeZero(8); // buf offset and length
+        byteBuf.writeIntLE(request.additionalInfo().asIntValue());
+        byteBuf.writeIntLE(request.flags().asIntValue());
+        Utils.writeGuid(byteBuf, request.fileId());
+        // TODO write buffer (quota info)
+    }
+
+    // MS_SMB2 #2.2.38 SMB2 QUERY_INFO Response
+
+    private static Smb2Response decodeQueryInfoResponse(final ByteBuf byteBuf, final Smb2Header header,
+        final CodecContext ctx) {
+
+        final var response = new Smb2QueryInfoResponse(header);
+        readAssertStructSize(byteBuf, 9, "QUERY_INFO Response");
+        final var offset = byteBuf.readUnsignedShortLE();
+        final var length = byteBuf.readIntLE();
+        response.setEncoded(Utils.getByteArray(byteBuf, ctx.headerStartPosition() + offset, length));
+        return response;
+    }
+
+    private static void encodeQueryInfoResponse(final ByteBuf byteBuf, final Smb2QueryInfoResponse response,
+        final CodecContext ctx) {
+
+        byteBuf.writeShortLE(9); // struct size
+        final var infoPos = byteBuf.writerIndex();
+        byteBuf.writeZero(6); // 2x offset + 4x length
+        final var dataPos = byteBuf.writerIndex();
+        FsccCodecUtils.encodeFileInformation(byteBuf, response.decoded());
+        byteBuf.setShortLE(infoPos, dataPos - ctx.headerStartPosition()); // offset
+        byteBuf.setIntLE(infoPos + 2, byteBuf.writerIndex() - dataPos); // length
+    }
+
     // SHARED
 
     private static void encodeEmpty(final ByteBuf byteBuf) {
@@ -739,8 +893,8 @@ public final class Smb2CodecUtils {
     private static void readAssertStructSize(final ByteBuf byteBuf, final int expected, final String label) {
         final var structSize = byteBuf.readUnsignedShortLE();
         if (structSize != expected) {
-            throw new SmbException("Invalid structSize value %d (expected %d) decoding %s."
-                .formatted(structSize, expected, label));
+            throw new StructSizeMismatchException("Invalid structSize value %d (expected %d) decoding %s."
+                .formatted(structSize, expected, label), structSize);
         }
     }
 
@@ -796,6 +950,21 @@ public final class Smb2CodecUtils {
     private record FieldRef(RefType type, int offsetPos, int startPos) {
         int lengthPos() {
             return offsetPos + type.size;
+        }
+    }
+
+    private static class StructSizeMismatchException extends RuntimeException {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        final int length;
+
+        StructSizeMismatchException(final String message, final int length) {
+            super(message);
+            this.length = length;
+        }
+
+        int length() {
+            return length;
         }
     }
 }

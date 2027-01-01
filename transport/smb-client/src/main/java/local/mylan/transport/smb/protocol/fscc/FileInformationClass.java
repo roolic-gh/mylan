@@ -15,8 +15,6 @@
  */
 package local.mylan.transport.smb.protocol.fscc;
 
-import java.lang.reflect.InvocationTargetException;
-
 /**
  * Addresses MS-FSCC (#2.4 File Information Classes)
  */
@@ -30,7 +28,7 @@ public enum FileInformationClass {
     FileBasicInformation(4, Use.QUERY | Use.SET),
     FileBothDirectoryInformation(3, Use.QUERY),
     FileCompressionInformation(28, Use.QUERY),
-    FileDirectoryInformation(1, Use.QUERY, FileDirectoryInformation.class),
+    FileDirectoryInformation(1, Use.QUERY),
     FileDispositionInformation(13, Use.SET),
     FileDispositionInformationEx(64, Use.SET),
     FileEaInformation(7, Use.QUERY),
@@ -75,20 +73,12 @@ public enum FileInformationClass {
     FileTrackingInformation(36, Use.LOCAL),
     FileValidDataLengthInformation(39, Use.SET);
 
-    final int value;
+    final int code;
     final int useFlags;
-    final Class<? extends FileInformation> implClass;
 
-    FileInformationClass(final int value, final int useFlags) {
-        this.value = value;
+    FileInformationClass(final int code, final int useFlags) {
+        this.code = code;
         this.useFlags = useFlags;
-        implClass = null;
-    }
-
-    FileInformationClass(final int value, final int useFlags, final Class<? extends FileInformation> implClass) {
-        this.value = value;
-        this.useFlags = useFlags;
-        this.implClass = implClass;
     }
 
     public boolean isForQuery() {
@@ -103,26 +93,13 @@ public enum FileInformationClass {
         return (useFlags & Use.LOCAL) != 0;
     }
 
-    public FileInformation newInstance() {
-
-        if (implClass != null) {
-            try {
-                return implClass.getDeclaredConstructor().newInstance();
-            } catch (InstantiationException | IllegalAccessException | InvocationTargetException
-                     | NoSuchMethodException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        throw new IllegalStateException("Instantiation is not supported for " + name());
+    public int code() {
+        return code;
     }
 
-    public int value() {
-        return value;
-    }
-
-    public static FileInformationClass fromValue(final int value) {
+    public static FileInformationClass fromCode(final int code) {
         for (var fic : values()) {
-            if (fic.value == value) {
+            if (fic.code == code) {
                 return fic;
             }
         }

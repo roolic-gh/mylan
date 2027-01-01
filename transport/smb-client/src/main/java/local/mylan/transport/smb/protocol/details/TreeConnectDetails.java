@@ -28,6 +28,7 @@ public class TreeConnectDetails {
     private String shareName;
     private String sharePath;
 
+    private Connection connection;
     private Session session;
     private boolean dfsShare;
 
@@ -73,6 +74,14 @@ public class TreeConnectDetails {
 
     public void setShareType(final Smb2ShareType shareType) {
         this.shareType = shareType;
+    }
+
+    public Connection connection() {
+        return connection;
+    }
+
+    public void setConnection(final Connection connection) {
+        this.connection = connection;
     }
 
     public Session session() {
