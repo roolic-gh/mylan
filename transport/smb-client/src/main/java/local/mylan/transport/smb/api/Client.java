@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Ruslan Kashapov
+ * Copyright 2027 Ruslan Kashapov
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,11 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package local.mylan.transport.smb.protocol.details;
+package local.mylan.transport.smb.api;
 
 import com.google.common.util.concurrent.ListenableFuture;
 import java.net.InetAddress;
 import java.net.SocketAddress;
+import local.mylan.transport.smb.protocol.details.ClientDetails;
 
 public interface Client {
 

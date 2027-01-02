@@ -18,6 +18,9 @@ package local.mylan.transport.smb.protocol.details;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import local.mylan.common.api.Credentials;
+import local.mylan.transport.smb.api.Connection;
+import local.mylan.transport.smb.api.TreeConnect;
 
 /**
  * Client Session Details. Addresses MS-SMB2 (#3.2.1.3 Per Session).
@@ -31,7 +34,7 @@ public class SessionDetails {
     private byte[] sessionKey;
     private boolean signingRequired;
     private Connection connection;
-    private UserCredentials userCredentials;
+    private Credentials userCredentials;
     private boolean anonymous;
     private boolean guest;
 
@@ -151,11 +154,11 @@ public class SessionDetails {
         this.connection = connection;
     }
 
-    public UserCredentials userCredentials() {
+    public Credentials userCredentials() {
         return userCredentials;
     }
 
-    public void setUserCredentials(final UserCredentials userCredentials) {
+    public void setUserCredentials(final Credentials userCredentials) {
         this.userCredentials = userCredentials;
     }
 

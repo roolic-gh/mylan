@@ -44,16 +44,16 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import jdk.net.ExtendedSocketOptions;
+import local.mylan.common.api.Credentials;
+import local.mylan.transport.smb.api.Connection;
+import local.mylan.transport.smb.api.Session;
 import local.mylan.transport.smb.handler.Smb2ClientCodec;
 import local.mylan.transport.smb.handler.Smb2ClientHandler;
 import local.mylan.transport.smb.handler.codec.NtlmCodecUtils;
 import local.mylan.transport.smb.protocol.Flags;
-import local.mylan.transport.smb.protocol.details.Connection;
 import local.mylan.transport.smb.protocol.details.ConnectionDetails;
 import local.mylan.transport.smb.protocol.details.NtlmClientDetails;
-import local.mylan.transport.smb.protocol.details.Session;
 import local.mylan.transport.smb.protocol.details.SessionDetails;
-import local.mylan.transport.smb.protocol.details.UserCredentials;
 import local.mylan.transport.smb.protocol.flows.AuthMechanism;
 import local.mylan.transport.smb.protocol.flows.NtlmAuthMechanism;
 import local.mylan.transport.smb.protocol.smb2.Smb2CapabilitiesFlags;
@@ -254,17 +254,17 @@ public class SmbClientConnection implements Connection {
         return setupSession(newSessionDetails(sd -> {
             sd.setGuest(true);
             // TODO take guest user credentials from config
-            sd.setUserCredentials(new UserCredentials.PlaintextUserCredentials("Guest", ""));
+            sd.setUserCredentials(new UserCredentials("Guest", ""));
         }));
     }
 
     @Override
-    public ListenableFuture<Session> newSession(final UserCredentials credentials) {
+    public ListenableFuture<Session> newSession(final Credentials credentials) {
         return setupSession(newSessionDetails(sd -> sd.setUserCredentials(credentials)));
     }
 
     @Override
-    public ListenableFuture<Session> getOrCreateSession(final UserCredentials credentials) {
+    public ListenableFuture<Session> getOrCreateSession(final Credentials credentials) {
         final var existing = connDetails.sessions().values().stream()
             .filter(sess -> Objects.equals(sess.details().userCredentials().username(), credentials.username()))
             .findFirst().orElse(null);
@@ -327,5 +327,8 @@ public class SmbClientConnection implements Connection {
             LOG.debug("Disconnected #{} from {}", connDetails.connectionId(), connDetails.socketAddress());
         }
         closeFuture.set(null);
+    }
+
+    private record UserCredentials(String username, String password) implements Credentials {
     }
 }

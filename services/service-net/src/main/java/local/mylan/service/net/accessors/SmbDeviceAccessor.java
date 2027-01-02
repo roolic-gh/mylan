@@ -22,6 +22,7 @@ import java.net.InetAddress;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import local.mylan.common.api.Credentials;
 import local.mylan.service.api.DeviceAccessor;
 import local.mylan.service.api.exceptions.NoConnectionException;
 import local.mylan.service.api.exceptions.UnauthorizedException;
@@ -32,10 +33,9 @@ import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.transport.api.streams.StreamSource;
 import local.mylan.transport.smb.SmbClient;
+import local.mylan.transport.smb.api.Session;
 import local.mylan.transport.smb.exceptions.SmbAuthorizationException;
 import local.mylan.transport.smb.exceptions.SmbSessionSetupException;
-import local.mylan.transport.smb.protocol.details.Session;
-import local.mylan.transport.smb.protocol.details.UserCredentials;
 
 public class SmbDeviceAccessor implements DeviceAccessor {
 
@@ -147,8 +147,8 @@ public class SmbDeviceAccessor implements DeviceAccessor {
         return InetAddresses.forString(device.getIpAddresses().getFirst().getIpAddress());
     }
 
-    private static UserCredentials credentials(final HavingCredentials havingCredentials) {
-        return new UserCredentials() {
+    private static Credentials credentials(final HavingCredentials havingCredentials) {
+        return new Credentials() {
             @Override
             public String username() {
                 return havingCredentials.getUsername();

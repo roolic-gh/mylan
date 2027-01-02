@@ -17,6 +17,9 @@ package local.mylan.transport.smb.protocol.details;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import local.mylan.transport.smb.api.Connection;
+import local.mylan.transport.smb.api.OpenFile;
+import local.mylan.transport.smb.api.Session;
 import local.mylan.transport.smb.protocol.smb2.Smb2ShareType;
 
 /**

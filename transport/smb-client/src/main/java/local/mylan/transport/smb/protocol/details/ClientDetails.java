@@ -18,6 +18,7 @@ package local.mylan.transport.smb.protocol.details;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import local.mylan.transport.smb.api.Connection;
 import local.mylan.transport.smb.protocol.Smb2Dialect;
 
 /**

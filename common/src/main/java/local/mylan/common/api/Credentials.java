@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Ruslan Kashapov
+ * Copyright 2027 Ruslan Kashapov
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,22 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package local.mylan.transport.smb.protocol.details;
+package local.mylan.common.api;
 
-public interface UserCredentials {
+public interface Credentials {
 
     String username();
 
     String password();
 
-    default String domain() {
+    default String domain(){
         return null;
-    }
-
-    static UserCredentials plaintext(final String username, final String password){
-        return new PlaintextUserCredentials(username, password);
-    }
-
-    record PlaintextUserCredentials(String username, String password) implements UserCredentials {
     }
 }

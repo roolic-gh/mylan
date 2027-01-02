@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Ruslan Kashapov
+ * Copyright 2027 Ruslan Kashapov
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,21 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package local.mylan.transport.smb.protocol.details;
+package local.mylan.transport.smb.api;
 
 import com.google.common.util.concurrent.ListenableFuture;
-import java.util.List;
-import local.mylan.transport.smb.protocol.srvs.SrvsShareInfo;
+import local.mylan.transport.smb.protocol.details.TreeConnectDetails;
 
-public interface Session {
+/**
+ * Tree Connect Details. Addresses MS_SMB2 (3.2.1.4 Per Tree Connect).
+ */
+public interface TreeConnect {
 
-    SessionDetails details();
+    TreeConnectDetails details();
 
-    ListenableFuture<Void> close();
+    ListenableFuture<OpenFile> openFile(String path);
 
-    ListenableFuture<List<SrvsShareInfo>> enumerateShares();
+    ListenableFuture<Void> disconnect();
 
-    ListenableFuture<List<String>> shareNames(boolean forceFetch);
-
-    ListenableFuture<TreeConnect> getOrConnectTree(String name);
 }

@@ -20,6 +20,7 @@ import static java.util.Objects.requireNonNull;
 import static local.mylan.transport.smb.SecurityUtils.kdfcm;
 
 import java.util.Arrays;
+import local.mylan.transport.smb.api.Session;
 import local.mylan.transport.smb.exceptions.SmbSessionSetupException;
 import local.mylan.transport.smb.protocol.Flags;
 import local.mylan.transport.smb.protocol.Smb2Dialect;
@@ -28,7 +29,6 @@ import local.mylan.transport.smb.protocol.Smb2Request;
 import local.mylan.transport.smb.protocol.Smb2Response;
 import local.mylan.transport.smb.protocol.SmbError;
 import local.mylan.transport.smb.protocol.details.ConnectionDetails;
-import local.mylan.transport.smb.protocol.details.Session;
 import local.mylan.transport.smb.protocol.details.SessionDetails;
 import local.mylan.transport.smb.protocol.smb2.Smb2NegotiateFlags;
 import local.mylan.transport.smb.protocol.smb2.Smb2SessionRequestFlags;

@@ -27,9 +27,9 @@ import java.net.SocketAddress;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import local.mylan.common.utils.ConfUtils;
-import local.mylan.transport.smb.protocol.details.Client;
+import local.mylan.transport.smb.api.Client;
+import local.mylan.transport.smb.api.Connection;
 import local.mylan.transport.smb.protocol.details.ClientDetails;
-import local.mylan.transport.smb.protocol.details.Connection;
 
 public class SmbClient implements Client {
     private final ClientDetails clientDetails = new ClientDetails();

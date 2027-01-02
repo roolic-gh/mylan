@@ -15,6 +15,8 @@
  */
 package local.mylan.transport.smb.protocol.details;
 
+import local.mylan.transport.smb.api.Connection;
+
 /**
  * Channel Details. Addresses MS-SMB2 (#3.2.1.8 Per Channel)
  */

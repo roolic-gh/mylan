@@ -18,11 +18,11 @@ package local.mylan.transport.smb.protocol.flows;
 import static java.util.Objects.requireNonNull;
 
 import javax.annotation.Nonnull;
+import local.mylan.transport.smb.api.OpenFile;
 import local.mylan.transport.smb.exceptions.SmbException;
 import local.mylan.transport.smb.protocol.Smb2Request;
 import local.mylan.transport.smb.protocol.Smb2Response;
 import local.mylan.transport.smb.protocol.details.OpenDetails;
-import local.mylan.transport.smb.protocol.details.OpenFile;
 import local.mylan.transport.smb.protocol.details.TreeConnectDetails;
 import local.mylan.transport.smb.protocol.smb2.Smb2CreateAction;
 import local.mylan.transport.smb.protocol.smb2.Smb2CreateRequest;

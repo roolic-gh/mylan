@@ -50,13 +50,13 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import local.mylan.common.api.Credentials;
 import local.mylan.transport.smb.Utils;
 import local.mylan.transport.smb.exceptions.SmbAuthorizationException;
 import local.mylan.transport.smb.protocol.Flags;
 import local.mylan.transport.smb.protocol.details.NtlmClientDetails;
 import local.mylan.transport.smb.protocol.details.NtlmMessageSignature;
 import local.mylan.transport.smb.protocol.details.SessionDetails;
-import local.mylan.transport.smb.protocol.details.UserCredentials;
 import local.mylan.transport.smb.protocol.spnego.MechListMIC;
 import local.mylan.transport.smb.protocol.spnego.MechType;
 import local.mylan.transport.smb.protocol.spnego.NegState;
@@ -329,7 +329,7 @@ public class NtlmAuthMechanism implements AuthMechanism {
         return md4(responseKeyNt);
     }
 
-    private static byte[] lmOWFv1(final UserCredentials creds) {
+    private static byte[] lmOWFv1(final Credentials creds) {
         final var passwFixed = new byte[14];
         try {
             final var passw = nonnullPassw(creds).toUpperCase(Locale.US).getBytes(US_ASCII);
@@ -345,15 +345,15 @@ public class NtlmAuthMechanism implements AuthMechanism {
             des(copyOfRange(passwFixed, 7, 14), LMOWF1_MAGIC));
     }
 
-    private static byte[] ntOWFv1(final UserCredentials creds) {
+    private static byte[] ntOWFv1(final Credentials creds) {
         return md4(nonnullPassw(creds).getBytes(UTF_16LE));
     }
 
-    private static byte[] lmOWFv2(final UserCredentials creds) {
+    private static byte[] lmOWFv2(final Credentials creds) {
         return ntOWFv2(creds);
     }
 
-    private static byte[] ntOWFv2(final UserCredentials creds) {
+    private static byte[] ntOWFv2(final Credentials creds) {
         return hmacMd5(
             md4(nonnullPassw(creds).getBytes(UTF_16LE)),
             nonnullUser(creds).toUpperCase().getBytes(UTF_16LE),
@@ -361,15 +361,15 @@ public class NtlmAuthMechanism implements AuthMechanism {
         );
     }
 
-    private static String nonnullUser(final UserCredentials creds) {
+    private static String nonnullUser(final Credentials creds) {
         return creds == null || creds.username() == null ? "" : creds.username();
     }
 
-    private static String nonnullPassw(final UserCredentials creds) {
+    private static String nonnullPassw(final Credentials creds) {
         return creds == null || creds.password() == null ? "" : creds.password();
     }
 
-    private static String nonnullDomain(final UserCredentials creds) {
+    private static String nonnullDomain(final Credentials creds) {
         return creds == null || creds.domain() == null ? "" : creds.domain();
     }
 

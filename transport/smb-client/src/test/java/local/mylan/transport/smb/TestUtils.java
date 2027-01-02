@@ -21,6 +21,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
+import local.mylan.common.api.Credentials;
 import local.mylan.transport.smb.handler.Smb2ServerCodec;
 import local.mylan.transport.smb.handler.Smb2ServerHandler;
 import local.mylan.transport.smb.protocol.flows.ServerRequestDispatcher;
@@ -71,5 +72,8 @@ final class TestUtils {
                 super.write(ctx, msg, promise);
             }
         }
+    }
+
+    record UserCredentials(String username, String password) implements Credentials {
     }
 }
