@@ -15,9 +15,21 @@
  */
 package local.mylan.service.api.model;
 
-public interface HavingCredentials {
+import local.mylan.common.api.Credentials;
+
+public interface HavingCredentials extends Credentials {
+
+    @Override
+    default String username() {
+        return getUsername();
+    }
 
     String getUsername();
+
+    @Override
+    default String password() {
+        return getPassword();
+    }
 
     String getPassword();
 }

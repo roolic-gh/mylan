@@ -25,12 +25,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import local.mylan.common.api.Credentials;
 import local.mylan.common.utils.ConfUtils;
 import local.mylan.service.api.DeviceAccessor;
 import local.mylan.service.api.NavResourceService;
 import local.mylan.service.api.model.Device;
 import local.mylan.service.api.model.DeviceProtocol;
-import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.api.model.NavFile;
 import local.mylan.service.api.model.NavResourceShare;
@@ -82,7 +82,7 @@ public class LocalFsAccessor implements DeviceAccessor {
     }
 
     @Override
-    public NavDirectory listDirectory(final Device device, final HavingCredentials creds, final String path) {
+    public NavDirectory listDirectory(final Device device, final Credentials creds, final String path) {
         final var dir = new File(path);
         if (!dir.exists()) {
             throw new IllegalArgumentException("Requested directory does not exist.");
@@ -104,7 +104,7 @@ public class LocalFsAccessor implements DeviceAccessor {
     }
 
     @Override
-    public StreamSource getStreamSource(final Device device, final HavingCredentials creds, final String path) {
+    public StreamSource getStreamSource(final Device device, final Credentials creds, final String path) {
         final var file = new File(path);
         if (!file.exists()) {
             throw new IllegalArgumentException("Requested file does not exist.");

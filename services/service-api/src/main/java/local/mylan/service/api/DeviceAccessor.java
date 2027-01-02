@@ -17,10 +17,10 @@ package local.mylan.service.api;
 
 import java.net.InetAddress;
 import javax.annotation.Nullable;
+import local.mylan.common.api.Credentials;
 import local.mylan.service.api.model.Device;
 import local.mylan.service.api.model.DeviceAccountState;
 import local.mylan.service.api.model.DeviceProtocol;
-import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.transport.api.streams.StreamSource;
 
@@ -33,13 +33,13 @@ public interface DeviceAccessor {
         return null;
     }
 
-    default DeviceAccountState validateCredentials(Device device, HavingCredentials creds) {
+    default DeviceAccountState validateCredentials(Device device, Credentials creds) {
         return DeviceAccountState.UNKNOWN;
     }
 
-    NavDirectory listDirectory(Device device, HavingCredentials creds, String path);
+    NavDirectory listDirectory(Device device, Credentials creds, String path);
 
-    StreamSource getStreamSource(Device device, HavingCredentials creds, String path);
+    StreamSource getStreamSource(Device device, Credentials creds, String path);
 
     default void stop() {
     }

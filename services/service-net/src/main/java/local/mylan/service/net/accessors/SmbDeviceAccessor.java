@@ -29,7 +29,6 @@ import local.mylan.service.api.exceptions.UnauthorizedException;
 import local.mylan.service.api.model.Device;
 import local.mylan.service.api.model.DeviceAccountState;
 import local.mylan.service.api.model.DeviceProtocol;
-import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.transport.api.streams.StreamSource;
 import local.mylan.transport.smb.SmbClient;
@@ -77,11 +76,11 @@ public class SmbDeviceAccessor implements DeviceAccessor {
     }
 
     @Override
-    public DeviceAccountState validateCredentials(final Device device, final HavingCredentials creds) {
+    public DeviceAccountState validateCredentials(final Device device, final Credentials creds) {
         try {
             final var conn = probeClient.connect(getInetAddress(device)).get(connTimeout, SECONDS);
             try {
-                final var session = conn.newSession(credentials(creds)).get(sessTimeout, SECONDS);
+                final var session = conn.newSession(creds).get(sessTimeout, SECONDS);
                 session.close();
                 return DeviceAccountState.VALID;
             } catch (Exception e) {
@@ -95,7 +94,7 @@ public class SmbDeviceAccessor implements DeviceAccessor {
     }
 
     @Override
-    public NavDirectory listDirectory(final Device device, final HavingCredentials creds, final String path) {
+    public NavDirectory listDirectory(final Device device, final Credentials creds, final String path) {
         final var session = getSession(device, creds);
         final var sharePath = SmbUtils.sharePath(path);
         try {
@@ -115,10 +114,10 @@ public class SmbDeviceAccessor implements DeviceAccessor {
         }
     }
 
-    private Session getSession(final Device device, final HavingCredentials creds) {
+    private Session getSession(final Device device, final Credentials creds) {
         try {
             final var conn = accessClient.getOrCreateConnection(getInetAddress(device)).get(connTimeout, SECONDS);
-            return conn.getOrCreateSession(credentials(creds)).get(sessTimeout, SECONDS);
+            return conn.getOrCreateSession(creds).get(sessTimeout, SECONDS);
         } catch (ExecutionException e) {
             final var cause = e.getCause();
             if (cause instanceof SmbSessionSetupException || cause instanceof SmbAuthorizationException) {
@@ -131,7 +130,7 @@ public class SmbDeviceAccessor implements DeviceAccessor {
     }
 
     @Override
-    public StreamSource getStreamSource(final Device device, final HavingCredentials creds, final String path) {
+    public StreamSource getStreamSource(final Device device, final Credentials creds, final String path) {
         throw new UnsupportedOperationException();
     }
 
@@ -145,19 +144,5 @@ public class SmbDeviceAccessor implements DeviceAccessor {
             throw new NoConnectionException("Device %s has no IP address assigned.".formatted(device.getIdentifier()));
         }
         return InetAddresses.forString(device.getIpAddresses().getFirst().getIpAddress());
-    }
-
-    private static Credentials credentials(final HavingCredentials havingCredentials) {
-        return new Credentials() {
-            @Override
-            public String username() {
-                return havingCredentials.getUsername();
-            }
-
-            @Override
-            public String password() {
-                return havingCredentials.getPassword();
-            }
-        };
     }
 }

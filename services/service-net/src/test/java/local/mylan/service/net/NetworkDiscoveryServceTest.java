@@ -34,7 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import javax.annotation.Nullable;
+import local.mylan.common.api.Credentials;
 import local.mylan.common.api.Event;
 import local.mylan.common.utils.ConfUtils;
 import local.mylan.common.utils.InetAddressList;
@@ -45,7 +45,6 @@ import local.mylan.service.api.events.DiscoveryDevicesEvent;
 import local.mylan.service.api.model.Device;
 import local.mylan.service.api.model.DeviceAccountState;
 import local.mylan.service.api.model.DeviceProtocol;
-import local.mylan.service.api.model.HavingCredentials;
 import local.mylan.service.api.model.NavDirectory;
 import local.mylan.service.net.accessors.SmbDeviceAccessor;
 import local.mylan.transport.api.streams.StreamSource;
@@ -172,21 +171,9 @@ class NetworkDiscoveryServceTest {
     record DiscoveredDevice(String ipAddress, String name, DeviceProtocol protocol) {
     }
 
-    private static class TestDeviceAccessor implements DeviceAccessor {
+    private record TestDeviceAccessor(DeviceProtocol protocol, ListenableFuture<Void> delay,
+        Map<InetAddress, String> deviceMap) implements DeviceAccessor {
 
-        private final DeviceProtocol protocol;
-        private final Map<InetAddress, String> deviceMap;
-        private final ListenableFuture<Void> delay;
-
-        TestDeviceAccessor(final DeviceProtocol protocol, final ListenableFuture<Void> delay,
-            final Map<InetAddress, String> deviceMap) {
-
-            this.protocol = protocol;
-            this.delay = delay;
-            this.deviceMap = deviceMap;
-        }
-
-        @Nullable
         @Override
         public String extractDeviceName(final InetAddress address) {
             if (!delay.isDone()) {
@@ -200,22 +187,17 @@ class NetworkDiscoveryServceTest {
         }
 
         @Override
-        public DeviceProtocol protocol() {
-            return protocol;
-        }
-
-        @Override
-        public DeviceAccountState validateCredentials(final Device device, final HavingCredentials account) {
+        public DeviceAccountState validateCredentials(final Device device, final Credentials account) {
             return null;
         }
 
         @Override
-        public NavDirectory listDirectory(final Device device, final HavingCredentials creds, final String path) {
+        public NavDirectory listDirectory(final Device device, final Credentials creds, final String path) {
             return null;
         }
 
         @Override
-        public StreamSource getStreamSource(final Device device, final HavingCredentials creds, final String path) {
+        public StreamSource getStreamSource(final Device device, final Credentials creds, final String path) {
             return null;
         }
     }
